@@ -6,6 +6,27 @@
 
 > "On day 2 I added role selection. The user picks a persona (teacher, Python expert, travel guide) and that choice becomes the `system` message at the start of the history, which steers every later reply."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** you can ask the AI to **pretend to be someone**: a teacher, a Python expert or a travel guide. Same AI, different personality.
+
+**How:** before the chat starts, the program whispers a secret instruction to the AI, like *"You are a friendly teacher."* The AI then talks that way for the whole chat.
+
+**Everyday picture:** it is like an actor putting on a costume before a play.
+
+```mermaid
+flowchart LR
+    A["🎭 Choose a costume: 1 teacher, 2 Python expert, 3 travel guide"] --> B["🤫 Program whispers the costume rule to the AI"]
+    B --> C["🧑 You ask a question"]
+    C --> D["🤖 AI answers in character"]
+    D --> C
+```
+
+| Word | What it means |
+|---|---|
+| **Role / persona** | The character the AI plays |
+| **System message** | The secret instruction that sets the character |
+
 ## Architecture and Workflow
 
 ### Architecture

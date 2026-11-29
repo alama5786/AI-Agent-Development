@@ -2,6 +2,28 @@
 
 A day-by-day project that builds an AI agent from a first LLM call up to an agent with tools, planning and long-term memory. Each folder has its own README with an architecture diagram, a workflow diagram and build-it-yourself steps.
 
+## The whole project in simple words (for everyone, even kids)
+
+Think of building a **smart helper robot**, one skill at a time:
+
+| Step | What the robot learns | Everyday picture |
+|---|---|---|
+| Days 1-2 | To chat, and to play a character | Talking to a friend who can wear costumes |
+| Days 4-5 | To use little helpers and read files | A receptionist who checks the clock and reads pages |
+| Day 6 | To find the right book in a library | A librarian who knows what every book is about |
+| Day 7 | To choose its own helper | A manager who hands out jobs |
+| Day 8 | To visit a shop of helpers | Ordering from a menu in a restaurant |
+| Days 9-10 | To plan, do steps and tick off a to-do list | Following a recipe or shopping list |
+| Day 11 | To remember you tomorrow | A friend who keeps notes about you |
+| Day 12 | To search a huge book quickly and carefully | Finding the best 3 pages in a thick cookbook |
+
+```mermaid
+flowchart LR
+    A["💬 Chat"] --> B["🎭 Characters"] --> C["🛠️ Helpers"] --> D["📚 Find the right page"]
+    D --> E["🤖 Choose its own helper"] --> F["🔌 Shop of helpers"] --> G["🔁 Do steps until done"]
+    G --> H["📝 To-do list"] --> I["📖 Remembers you"] --> J["🔍 Searches big books"]
+```
+
 ## How the days build on each other
 
 ```
@@ -24,6 +46,8 @@ A day-by-day project that builds an AI agent from a first LLM call up to an agen
  Day 10  + task decomposition               what to do, then how
    │
  Day 11  + long-term memory                 recall and save across runs (SQLite + embeddings)
+   │
+ Day 12  + advanced RAG                     chunks, vector DB, hybrid search, LLM reranking
 ```
 
 ## Final architecture (day 11)
@@ -61,6 +85,7 @@ flowchart LR
 | 9 | `9_agent_loop_state` | Agent loop and state |
 | 10 | `10_task_planning_agent` | Task decomposition |
 | 11 | `11_Memory` | Long-term semantic memory |
+| 12 | `12_Advanced_RAG` | Chunking, ChromaDB, hybrid search, reranking |
 
 ## Setup
 

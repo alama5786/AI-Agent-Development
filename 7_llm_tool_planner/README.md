@@ -6,6 +6,33 @@
 
 > "On day 7 I added a planner. A dedicated LLM call receives the user request plus a list of available tools and replies with just the tool name, or `none`. The assistant runs that tool, then makes a second LLM call to turn the raw tool result into a natural reply. This is the first real 'agentic' step: the model decides, the code executes."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** in day 4 *we* wrote the rules about which helper to use ("if you see 'time'..."). Now we let the **AI decide** which helper to use. That is much smarter, because people say things in many ways ("what's the hour?", "got the time?").
+
+**How:** the program asks the AI, *"Here are 3 helpers. Which fits this request?"* The AI names one. The program runs it, then asks the AI to explain the result in a friendly sentence.
+
+**Everyday picture:** a manager (the AI) who reads your request and says "give this to the clock person", while the staff (our code) do the work.
+
+```mermaid
+flowchart TD
+    A["🧑 You make a request"] --> B["🤖 AI manager: which helper fits?"]
+    B --> C{"Chosen helper"}
+    C --> D["🕒 Clock"]
+    C --> E["🎲 Dice"]
+    C --> F["🔑 Password"]
+    D --> G["📦 Raw result"]
+    E --> G
+    F --> G
+    G --> H["🤖 AI says it in friendly words"]
+    H --> I["🖥️ You read it"]
+```
+
+| Word | What it means |
+|---|---|
+| **Planner** | The part that decides which helper to use |
+| **Tool choice** | The helper the planner picked |
+
 ## Architecture and Workflow
 
 ### Architecture

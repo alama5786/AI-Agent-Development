@@ -6,6 +6,30 @@
 
 > "On day 8 I introduced MCP. The tools live in `server.py` (built with FastMCP). The agent connects with an MCP client, **discovers** the available tools, shows their names and descriptions to an LLM planner, runs the chosen tool remotely, and finally asks the LLM to phrase a natural answer. Tools are decoupled from the agent, so I can add or change them without touching the agent code."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** until now the helpers lived inside our program. Now they live in a **separate shop** (the MCP server). Our program walks over, **asks "what can you do?"**, picks something, and asks the shop to do it.
+
+**Why it is nice:** the shop can add new helpers any time, and our program finds out automatically. It is like a phone that can download new apps without changing the phone.
+
+**Everyday picture:** a restaurant. You read the menu (discover tools), tell the waiter what you want (call a tool), and the kitchen (the server) cooks it.
+
+```mermaid
+flowchart TD
+    A["🧑 You ask for something"] --> B["🔌 Program connects to the shop"]
+    B --> C["📜 Shop shows its menu of helpers"]
+    C --> D["🤖 AI picks the right item from the menu"]
+    D --> E["🛎️ Shop runs that helper"]
+    E --> F["🤖 AI explains the result nicely"]
+    F --> G["🖥️ You read the answer"]
+```
+
+| Word | What it means |
+|---|---|
+| **MCP** | A common language so any AI program can talk to any tool shop |
+| **Server** | The program that offers the helpers |
+| **Client** | The program that asks for help |
+
 ## Architecture and Workflow
 
 ### Architecture
@@ -28,6 +52,7 @@ The agent no longer imports tool functions. It **discovers** them at run time fr
 
 ```mermaid
 sequenceDiagram
+    autonumber
     participant U as User
     participant A as agent.py
     participant C as mcp_client
@@ -49,6 +74,8 @@ sequenceDiagram
     A-->>U: print answer
     A->>C: disconnect()
 ```
+
+> The numbers on the arrows show the order in which things happen: 1 happens first, then 2, then 3, and so on.
 
 ### Build it yourself (5 steps)
 

@@ -6,6 +6,33 @@
 
 > "On day 11 I gave the agent memory that survives restarts. Every conversation is stored in `memory.db` together with an embedding vector. When a new request arrives, I embed it, rank the stored memories by cosine similarity and inject the top matches into the state, so the planner and answer writer can use them. After the answer, a memory extractor LLM decides whether the exchange contains a lasting fact (a goal, skill or preference) and, if so, saves it as a separate memory."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** until now, the agent forgot everything when you closed it. Now it has a **diary that is saved on the computer**, so it can remember you tomorrow.
+
+**How:** before doing anything, the program flips through the diary and finds pages that match your question ("what is my name?" finds the page "my name is Aziz"). After answering, it writes the chat in the diary. It also asks the AI, *"Was there something important about this person worth remembering for a long time?"* If yes, it writes just that fact.
+
+**Everyday picture:** a friend who jots notes after meeting you ("Aziz is learning AI") and checks the notes before the next meeting.
+
+```mermaid
+flowchart TD
+    A["🧑 You say something"] --> B["📖 Look in the diary for related notes"]
+    B --> C["🤖 Agent does the job, using the notes"]
+    C --> D["💬 Give you the answer"]
+    D --> E["✍️ Write this chat in the diary"]
+    E --> F{"🤖 Is there an important fact about you?"}
+    F -- "yes" --> G["⭐ Write the fact in the diary"]
+    F -- "no" --> H["Done"]
+    G --> H
+```
+
+| Word | What it means |
+|---|---|
+| **Memory** | Information saved so it can be used later |
+| **Database** | An organised file where the diary is kept |
+| **Short-term memory** | The notebook for one job |
+| **Long-term memory** | The saved diary that lasts between visits |
+
 ## Architecture and Workflow
 
 ### Architecture
@@ -48,6 +75,7 @@
 
 ```mermaid
 sequenceDiagram
+    autonumber
     participant U as User
     participant L as loop.py
     participant M as memory.py and memory.db
@@ -72,6 +100,8 @@ sequenceDiagram
     L->>M: save_semantic_memory(fact) if not NONE
     L-->>U: final answer
 ```
+
+> The numbers on the arrows show the order in which things happen: 1 happens first, then 2, then 3, and so on.
 
 ### How recall works (semantic search)
 

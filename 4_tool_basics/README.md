@@ -6,6 +6,32 @@
 
 > "On day 4 I introduced tools. I wrote plain Python functions and a small `tool_manager` that routes the user's input to the right function using keyword matching. This is the simplest form of tool use, and it sets up the later LLM-driven planner."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** the AI can only *talk*. It cannot check a clock or roll a dice. So we give our program **little helpers (tools)** that can.
+
+**How:** when you type something, the program first looks for magic words. If you say "time", the *clock helper* answers. If you say "dice", the *dice helper* answers. If there is no magic word, the question goes to the AI as normal chat.
+
+**Everyday picture:** a receptionist at a desk. If you ask the time, she looks at the clock. For anything else she passes you to the expert.
+
+```mermaid
+flowchart TD
+    A["🧑 You type something"] --> B{"🔍 Magic word?"}
+    B -- "time" --> C["🕒 Clock helper"]
+    B -- "dice" --> D["🎲 Dice helper"]
+    B -- "password" --> E["🔑 Password helper"]
+    B -- "no magic word" --> F["🤖 Ask the AI"]
+    C --> G["🖥️ Show answer"]
+    D --> G
+    E --> G
+    F --> G
+```
+
+| Word | What it means |
+|---|---|
+| **Tool** | A small helper function that does one job |
+| **Keyword** | A magic word the program looks for |
+
 ## Architecture and Workflow
 
 ### Architecture

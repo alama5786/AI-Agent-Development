@@ -6,6 +6,35 @@
 
 > "On day 10 I added a task planner. A separate LLM call decomposes the user's request into short tasks, which are stored in the state with a `pending` or `completed` status. Each loop iteration the planner picks one pending task and the best tool, replying in a strict `TASK:` / `TOOL:` format that the loop parses. A task is only marked complete if the tool did not return an error, so failures trigger a re-plan."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** for a big job, first write a **to-do list**, then do the items one by one and tick them off.
+
+**How:** one AI call turns your request into a short list ("1. make a password, 2. get the time"). Then, each round, the program picks one unticked item and the right helper. If a helper fails, the item stays unticked so the AI can try something else. When every item is ticked, it writes the final answer.
+
+**Everyday picture:** a shopping list. You do not wander the shop; you cross items off until the list is empty.
+
+```mermaid
+flowchart TD
+    A["🧑 You give a big job"] --> B["📝 AI writes a to-do list"]
+    B --> C{"Items left on the list?"}
+    C -- "yes" --> D["🤖 AI picks ONE item and the right helper"]
+    D --> E["🛠️ Run the helper"]
+    E --> F{"Did it work?"}
+    F -- "yes" --> G["✅ Tick the item off"]
+    F -- "no" --> H["⚠️ Leave it, think again"]
+    G --> C
+    H --> C
+    C -- "no, all done" --> I["🤖 AI writes the final answer"]
+    I --> J["🖥️ You read it"]
+```
+
+| Word | What it means |
+|---|---|
+| **Task** | One small item on the to-do list |
+| **Pending / completed** | Not done yet / done |
+| **Decompose** | Break a big job into small pieces |
+
 ## Architecture and Workflow
 
 ### Architecture

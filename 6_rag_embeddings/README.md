@@ -6,6 +6,30 @@
 
 > "On day 6 I built a basic RAG pipeline. Each document in `knowledge/` is converted to an embedding vector with `nomic-embed-text` (via Ollama). At question time I embed the question, compute cosine similarity against every document, pick the best match, and put that document into the prompt so the LLM answers using only that context."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** imagine a library with many books. When you ask a question, you do not want to hand the AI every book. We find the **one best book** first, then let the AI read just that.
+
+**How does the computer know which book fits?** It turns every book (and your question) into a secret **number code that describes the meaning**. Books and questions about similar things get similar codes. The program picks the book whose code is closest to your question's code.
+
+**Everyday picture:** a librarian who knows what every book is about, points you to the right one, and then a friend reads it and answers.
+
+```mermaid
+flowchart TD
+    A["📚 Before chatting: give every book a number code"] --> B["🧑 You ask a question"]
+    B --> C["🔢 Turn the question into a number code"]
+    C --> D["🔍 Compare with every book's code"]
+    D --> E["📖 Pick the closest book"]
+    E --> F["🤖 AI reads ONLY that book and answers"]
+    F --> G["🖥️ You get the answer"]
+```
+
+| Word | What it means |
+|---|---|
+| **RAG** | "Look it up first, then answer" |
+| **Embedding** | A number code that stands for the meaning of a text |
+| **Similarity** | How close two codes are, so how close two meanings are |
+
 ## Architecture and Workflow
 
 ### Architecture
@@ -36,6 +60,7 @@
 
 ```mermaid
 sequenceDiagram
+    autonumber
     participant U as User
     participant R as rag.py
     participant E as Embedding model
@@ -56,6 +81,8 @@ sequenceDiagram
         R-->>U: print answer
     end
 ```
+
+> The numbers on the arrows show the order in which things happen: 1 happens first, then 2, then 3, and so on.
 
 ### Build it yourself (5 steps)
 

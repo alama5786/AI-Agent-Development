@@ -6,6 +6,41 @@
 
 > "On day 12 I built an advanced RAG pipeline. A document is split into overlapping 200-word chunks, each chunk is embedded with `nomic-embed-text` and stored in ChromaDB. For a question I fetch the nearest chunks, combine the vector similarity with a keyword-overlap score, then let an LLM rerank the candidates and keep the top three. Those chunks are the only context the generator is allowed to use, so answers are grounded and show their sources."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** you have a **very long book** and a question. Reading the whole book every time is slow. So we cut the book into small pieces, find the pieces most likely to hold the answer, and let the AI read only those.
+
+**How, in 5 easy steps:**
+1. **Cut** the book into small pieces (with a little overlap, so no sentence is chopped in half).
+2. **Label** each piece with a number code that describes its meaning, and **file** them in a smart cabinet (the vector database).
+3. When you ask something, **find the closest pieces** from the cabinet.
+4. **Double-check** them: score by meaning *and* by matching words, then ask the AI to grade the best ones, like a teacher marking homework.
+5. The AI **writes the answer using only the best 3 pieces** and says where they came from.
+
+**Everyday picture:** looking for a recipe in a thick cookbook. You flip to a few likely pages, a friend picks the best three, and you read only those.
+
+```mermaid
+flowchart TD
+    A["📖 Long document"] --> B["✂️ Cut into small pieces"]
+    B --> C["🔢 Give each piece a number code"]
+    C --> D["🗄️ File them in the smart cabinet"]
+    Q["🧑 You ask a question"] --> E["🔢 Turn the question into a code"]
+    D --> F["🔍 Find the 5 closest pieces"]
+    E --> F
+    F --> G["⚖️ Score by meaning and matching words"]
+    G --> H["🤖 AI grades them, keep the best 3"]
+    H --> I["🤖 AI answers using ONLY those 3"]
+    I --> J["🖥️ You read the answer and see the sources"]
+```
+
+| Word | What it means |
+|---|---|
+| **Chunk** | One small piece of the long document |
+| **Embedding** | A number code for the meaning of a text |
+| **Vector database** | A cabinet that finds the closest codes quickly |
+| **Reranking** | A second, more careful grading of the best matches |
+| **Hallucination** | When an AI makes things up; we avoid it by letting it read only the chosen pieces |
+
 ## Architecture and Workflow
 
 ### Architecture
@@ -36,6 +71,7 @@
 
 ```mermaid
 sequenceDiagram
+    autonumber
     participant U as User
     participant M as main.py
     participant R as advanced_rag.py
@@ -60,6 +96,8 @@ sequenceDiagram
         M-->>U: sources ranking and answer
     end
 ```
+
+> The numbers on the arrows show the order in which things happen: 1 happens first, then 2, then 3, and so on.
 
 ### Why each stage exists
 

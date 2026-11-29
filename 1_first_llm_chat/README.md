@@ -6,6 +6,30 @@
 
 > "On day 1 I connected Python to an LLM through the OpenAI-compatible API, loading config from `.env`. I then built a terminal chat assistant that keeps the full message history, so the model remembers earlier turns."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** an AI is like a very smart friend who lives inside the computer. You write to it, and it writes back.
+
+**The catch:** this friend has **no memory**. Every time you speak, it forgets everything. So before each new question, our program hands the friend the **whole diary of the chat so far**. That is how it seems to remember.
+
+**Everyday picture:** imagine talking to someone through a mail slot. Every time, you slide in the full conversation on paper, and they write the next line.
+
+```mermaid
+flowchart LR
+    A["🧑 You type a message"] --> B["📒 Program adds it to the chat diary"]
+    B --> C["🤖 Program sends the WHOLE diary to the AI"]
+    C --> D["💬 AI writes a reply"]
+    D --> E["📒 Program adds the reply to the diary"]
+    E --> F["🖥️ You read the reply"]
+    F --> A
+```
+
+| Word | What it means |
+|---|---|
+| **AI / LLM** | A computer program that has read a huge amount of text and can write replies |
+| **Message** | One line of the conversation |
+| **`.env` file** | A small private note holding the secret password and address of the AI |
+
 ## Architecture and Workflow
 
 ### Architecture
@@ -27,6 +51,7 @@ The only moving part is a Python **list** (`messages`). The model is stateless, 
 
 ```mermaid
 sequenceDiagram
+    autonumber
     participant U as User
     participant A as assistant.py
     participant L as LLM
@@ -40,6 +65,8 @@ sequenceDiagram
         A-->>U: print reply
     end
 ```
+
+> The numbers on the arrows show the order in which things happen: 1 happens first, then 2, then 3, and so on.
 
 ### Build it yourself (5 steps)
 

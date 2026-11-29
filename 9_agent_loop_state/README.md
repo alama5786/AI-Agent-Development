@@ -6,6 +6,35 @@
 
 > "On day 9 I built a real agent loop. Instead of one tool call, the agent repeats: the planner looks at the state (request, actions so far, observations) and picks the next tool, or says `FINISH`. The executor runs the tool on the MCP server, and the result is saved into the state. A `max_steps` limit prevents infinite loops. When the planner says `FINISH`, an LLM writes the final answer from the collected observations."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** some jobs need **more than one step**, like "make a password **and** tell me the time". A real agent keeps going, step by step, until the whole job is finished.
+
+**How:** the program keeps a **notebook** (the "state") of what it has done. Each round it asks the AI: *"Looking at the notebook, what is the next step? Or are we done?"* It does that step, writes the result in the notebook, and repeats. A safety limit stops it from going forever.
+
+**Everyday picture:** following a recipe. Do a step, tick it off, look at what is left, and stop when the dish is ready.
+
+```mermaid
+flowchart TD
+    A["🧑 You give a job"] --> B["📓 Open a fresh notebook"]
+    B --> C{"Done, or too many steps?"}
+    C -- "keep going" --> D["🤖 AI: what is the next step?"]
+    D --> E{"Is the job finished?"}
+    E -- "no" --> F["🛠️ Do the step with a helper"]
+    F --> G["✍️ Write the result in the notebook"]
+    G --> C
+    E -- "yes: FINISH" --> H["🤖 AI writes the final answer"]
+    C -- "step limit hit" --> H
+    H --> I["🖥️ You read the answer"]
+```
+
+| Word | What it means |
+|---|---|
+| **Agent** | A program that can plan, act and check its own progress |
+| **State** | The notebook that remembers what has happened |
+| **Observation** | What a helper reported back |
+| **Loop** | Doing the same cycle again and again |
+
 ## Architecture and Workflow
 
 ### Architecture

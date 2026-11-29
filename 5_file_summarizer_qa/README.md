@@ -6,6 +6,30 @@
 
 > "On day 5 I added a `read_text_file` tool. With the commands `summarize <file>` and `ask <file> <question>`, the assistant loads a document from `data/`, puts its text into the prompt, and asks the LLM to summarise it or answer strictly from it. This is manual context injection, the idea that RAG automates on day 6."
 
+## Explained Simply (for everyone, even kids)
+
+**The idea:** the AI can **read a file you give it** and then either shorten it or answer questions about it.
+
+**How:** you type `summarize notes.txt`. The program opens the file, pastes the whole text next to your request and sends both to the AI. For questions, it adds a rule: *"Only use this file. If the answer isn't there, say so."*
+
+**Everyday picture:** handing a student a page and saying, "Tell me the short version," or "Answer this, but only from this page."
+
+```mermaid
+flowchart TD
+    A["🧑 You type a command"] --> B{"Which command?"}
+    B -- "summarize file" --> C["📄 Open the file"]
+    B -- "ask file question" --> D["📄 Open the file"]
+    C --> E["🤖 AI: write a short summary"]
+    D --> F["🤖 AI: answer ONLY from this file"]
+    E --> G["🖥️ Show result"]
+    F --> G
+```
+
+| Word | What it means |
+|---|---|
+| **Summary** | A short version of a long text |
+| **Grounded answer** | An answer that sticks to the given file instead of guessing |
+
 ## Architecture and Workflow
 
 ### Architecture
