@@ -16,6 +16,7 @@ Think of building a **smart helper robot**, one skill at a time:
 | Days 9-10 | To plan, do steps and tick off a to-do list | Following a recipe or shopping list |
 | Day 11 | To remember you tomorrow | A friend who keeps notes about you |
 | Day 12 | To search a huge book quickly and carefully | Finding the best 3 pages in a thick cookbook |
+| Day 13 | To use many shops of helpers at once, with details | A phone book plus a request form |
 
 ```mermaid
 flowchart LR
@@ -48,6 +49,8 @@ flowchart LR
  Day 11  + long-term memory                 recall and save across runs (SQLite + embeddings)
    │
  Day 12  + advanced RAG                     chunks, vector DB, hybrid search, LLM reranking
+   │
+ Day 13  + advanced MCP                     many servers (stdio and HTTP), tool registry, JSON arguments
 ```
 
 ## Final architecture (day 11)
@@ -86,6 +89,7 @@ flowchart LR
 | 10 | `10_task_planning_agent` | Task decomposition |
 | 11 | `11_Memory` | Long-term semantic memory |
 | 12 | `12_Advanced_RAG` | Chunking, ChromaDB, hybrid search, reranking |
+| 13 | `13_Advanced_MCP` | Multiple MCP servers, tool registry, tool arguments |
 
 ## Setup
 

@@ -1,3 +1,13 @@
+"""
+runner.py  --  entry point:  python3 runner.py
+
+Connects to all MCP servers, shows the discovered tools, reads one user request,
+runs the agent loop and prints the final answer.
+
+IMPORTANT: the weather server is listed by its HTTP URL, so it must already be
+running in another terminal:  python3 weather-mcp-server/server.py
+The time server is a script path, so runner.py starts it itself (stdio).
+"""
 from openai import OpenAI
 from dotenv import load_dotenv
 import os
@@ -13,6 +23,8 @@ from planner import planner
 from executor import execute_action
 from loop import run_agent_loop
 
+# Servers the agent can use. A .py path = launched automatically (stdio);
+# an http URL = a server that must already be running.
 servers = [
     "time-mcp-server/server.py",
     #"weather-mcp-server/server.py"
@@ -29,6 +41,10 @@ client = OpenAI(
 
 
 def format_answer(state):
+    """Ask the LLM to turn actions + observations into a natural final answer.
+
+    Called by the loop when the planner returns FINISH.
+    """
 
     prompt = f"""
 The user asked:
@@ -64,6 +80,7 @@ Do not mention tools.
 
 
 async def main():
+    # Connect to every server and build the name -> client registry.
     clients, tool_registry = (
     await create_tool_registry(
         servers
@@ -74,6 +91,7 @@ async def main():
 
     #tools = await discover_tools(client)
 
+    # Tool descriptions (name, description, schema) shown to the planner.
     tools = [
     entry["tool"]
     for entry in tool_registry.values()
@@ -89,6 +107,7 @@ async def main():
 
     user_request = input("\nUser : ")
 
+    # Run plan -> act -> observe until FINISH.
     state = await run_agent_loop(
     user_request,
     planner,
@@ -103,6 +122,7 @@ async def main():
     print("Final Answer:")
     print(state["final_answer"])
 
+    # Close every server connection.
     await close_servers(clients)
 
 
