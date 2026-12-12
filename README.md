@@ -17,12 +17,20 @@ Think of building a **smart helper robot**, one skill at a time:
 | Day 11 | To remember you tomorrow | A friend who keeps notes about you |
 | Day 12 | To search a huge book quickly and carefully | Finding the best 3 pages in a thick cookbook |
 | Day 13 | To use many shops of helpers at once, with details | A phone book plus a request form |
+| Day 14 | To work as a team with a boss | A small company: researcher, coder, reviewer |
+| Day 15 | To be reliable and safe | The same team in a well-run office with rules |
+| Day 16 | To follow a map and ask permission | A board game where a grown-up approves risky moves |
+| Day 17 | To use a ready-made team kit | A company with a boss, built from a kit |
+| Day 18 | To prove every fact in a report | A student with note cards ticked by a teacher |
+| Day 19 | To build from ready-made parts | A box of Lego parts snapped together |
 
 ```mermaid
 flowchart LR
     A["💬 Chat"] --> B["🎭 Characters"] --> C["🛠️ Helpers"] --> D["📚 Find the right page"]
     D --> E["🤖 Choose its own helper"] --> F["🔌 Shop of helpers"] --> G["🔁 Do steps until done"]
     G --> H["📝 To-do list"] --> I["📖 Remembers you"] --> J["🔍 Searches big books"]
+    J --> K["👥 Team of agents"] --> L["🏢 Production-ready"] --> M["🗺️ Graph and approval"]
+    M --> N["🧰 Crew kit"] --> O["🔬 Research agent"] --> P["🧱 LangChain parts"]
 ```
 
 ## How the days build on each other
@@ -51,6 +59,18 @@ flowchart LR
  Day 12  + advanced RAG                     chunks, vector DB, hybrid search, LLM reranking
    │
  Day 13  + advanced MCP                     many servers (stdio and HTTP), tool registry, JSON arguments
+   │
+ Day 14  + multi-agent                      manager, research, coding and reviewer agents
+   │
+ Day 15  + production architecture          config, logging, retries, validation, permissions
+   │
+ Day 16  + LangGraph                        agent as a graph, human approval, checkpointer
+   │
+ Day 17  + CrewAI                           agents, tasks, hierarchical crew, memory
+   │
+ Day 18  + research agent                   plan, search, read, note, verify, report
+   │
+ Day 19  + LangChain                        model, prompt, tools, FAISS retriever, MCP adapters, create_agent
 ```
 
 ## Final architecture (day 11)
@@ -90,12 +110,20 @@ flowchart LR
 | 11 | `11_Memory` | Long-term semantic memory |
 | 12 | `12_Advanced_RAG` | Chunking, ChromaDB, hybrid search, reranking |
 | 13 | `13_Advanced_MCP` | Multiple MCP servers, tool registry, tool arguments |
+| 14 | `14_MultiAgent` | Manager with research, coding and reviewer agents |
+| 15 | `15_ProductionReadyArchitecture` | Config, logging, retries, validation, permissions |
+| 16 | `16_LangGraph` | Graph agent, human approval, checkpointer |
+| 17 | `17_CrewAI` | Crew of agents, hierarchical manager, MCP tool, memory |
+| 18 | `18_AI_research_agent` | Plan, search, verify and report with evidence |
+| 19 | `19_LangChain` | LangChain components, FAISS RAG, MCP adapters, `create_agent` |
 
 ## Setup
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install openai python-dotenv numpy fastmcp
+# days 14-19 also use: ollama, langgraph, crewai, langchain, langchain-ollama,
+#   langchain-community, langchain-mcp-adapters, faiss-cpu (see each folder's README)
 # each folder needs a .env with BASE_URL, API_KEY, MODEL
-# days 6 and 11 also need:  ollama pull nomic-embed-text
+# days 6, 11, 17 and 19 also need:  ollama pull nomic-embed-text
 ```
