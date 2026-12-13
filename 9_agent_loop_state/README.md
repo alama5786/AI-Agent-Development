@@ -161,6 +161,114 @@ State dict: `user_request, current_step, max_steps (default 5), actions[], obser
 - **`loop.py`:** takes `planner`, `execute_action` and `format_answer` as **parameters** (dependency injection), so they can be swapped or mocked.
 - **`runner.py`:** wires everything together and defines `format_answer(state)`, an LLM call that writes the final reply and must not mention tools or planning.
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. New words today: a **dictionary** `{ "label": value }` (a form with labelled boxes), a **list** `[ ... ]` (a numbered row), and `state["actions"]` (open the box labelled *actions* on the form called `state`).
+
+**Big idea:** until now the agent did **one** thing per question. Now it works in a **loop**: *decide, do, write down the result, decide again*, until the job is done. The notebook it writes in is called the **state**. All files are inside the `agent/` folder.
+
+### `state.py`: the notebook (a form with boxes)
+
+```python
+def create_state(user_request, max_steps=5):
+    return {
+        "user_request": user_request,
+        "current_step": 0,
+        "max_steps": max_steps,
+        "actions": [],
+        "observations": [],
+        "finished": False,
+        "final_answer": ""
+    }
+```
+
+A fresh form with seven boxes:
+
+| Box | Plain meaning |
+|---|---|
+| `user_request` | What you asked |
+| `current_step` | Which round we are in (starts at 0) |
+| `max_steps` | Safety limit: stop after 5 rounds, so a confused AI cannot loop forever |
+| `actions` | Helpers already used, in order (empty list `[]` at the start) |
+| `observations` | What each helper returned |
+| `finished` | `True` once the job is done |
+| `final_answer` | The reply shown to you |
+
+The other jobs each change one box:
+- `add_action(state, action)`: write a helper's name at the end of `actions` (`append`).
+- `record_observation(state, action, observation)`: write a note with the step number, the helper and its result.
+- `next_step(state)`: add 1 to `current_step` (`+=1`).
+- `can_continue(state)`: answers **True only if** the job is **not** finished **and** the step count is below the limit.
+- `finish(state, answer)`: store the answer and set `finished` to `True`.
+
+### `test_state.py`
+
+Plays one pretend round with no AI: create a state for "Generate password and tell me current time", add the action, record a fake result, move on, finish, and print the form after each phase. Handy to *see* the notebook change.
+
+### `server.py` and `mcp_client.py`
+
+Identical to Day 8: the shop (time, dice, password) and the shopping assistant (`connect`, `discover_tool`, `execute_tool`, `disconnect`).
+
+### `planner.py`: the decision maker
+
+```python
+def planner(state, tools):
+    ...prompt with: User request, Completed Actions, Previous Observations, Available tools, Rules...
+    return response.choices[0].message.content.strip()
+```
+
+- It shows the AI **everything known so far**: your request, what is done, what the helpers returned, and the menu.
+- The **rules** in the prompt matter: pick only one next action, **never repeat** a finished action, use the results to see what is still missing, say `FINISH` when the request is fully handled, and reply with the name only.
+- The reply is either a **helper name** or the word `FINISH`.
+
+### `executor.py`: the hands
+
+```python
+async def execute_action(action, state, client):
+    result = await execute_tool(client, action)
+    if hasattr(result, "content"):
+        if result.content:
+            return result.content[0].text
+    return str(result)
+```
+
+The planner only **decides**; this job **does it**: buys the item from the shop, then opens the package (`result.content[0].text`). `hasattr` asks "does the package have a `content` part?"; if not, it is simply turned into text with `str`. `state` is passed along but unused, so later versions could use it.
+
+### `loop.py`: the heart of the agent
+
+```python
+state = create_state(user_request)
+while can_continue(state):
+    action = planner(state, tools)
+    if action == "FINISH":
+        answer = format_answer(state)
+        finish(state, answer)
+        break
+    observation = await execute_action(action, state, client)
+    add_action(state, action)
+    record_observation(state, action, observation)
+    next_step(state)
+return state
+```
+
+Read it like a recipe:
+1. Start a fresh notebook.
+2. **While** there are steps left and we are not finished:
+3. Ask the planner for the next action.
+4. If it says `FINISH`, write the final answer, mark the job done and stop (`break`).
+5. Otherwise run the action, write down which action and what came back, add 1 to the step counter, and go round again.
+6. Hand back the notebook.
+
+(The comments in the file call the `while` line "the heart of our agent".)
+
+### `runner.py`: where you start it
+
+- `format_answer(state)`: a job that sends the request, actions and observations to the AI and asks for a natural reply that does not mention planning, state or tools.
+- `main()`: connect to the shop, list the tools, ask you for a request (`input("\nUser:")`), run the loop with all the pieces passed in (`planner`, `execute_action`, `format_answer`, the tools and the connection), print `state["final_answer"]`, disconnect.
+- Passing jobs *as inputs* to `run_agent_loop` is allowed in Python: the loop does not care *which* planner it gets, so each part can be swapped.
+
+> Because `mcp_client.py` starts `server.py` by relative name, run `python runner.py` from inside the `agent/` folder.
+
 ## 6. Key concepts
 
 | Concept | Meaning |

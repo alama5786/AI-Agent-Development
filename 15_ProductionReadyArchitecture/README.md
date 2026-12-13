@@ -170,6 +170,117 @@ for attempt in range(1, MAX_RETRIES + 1):
 | `MAX_RETRIES` | `3` | Attempts per LLM call |
 | `TIMEOUT` | `60` | Seconds to wait for the model (this folder's `.env` sets 300 because local models are slow) |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `{ }` with labels is a form, `try / except` means "try this; if it goes wrong, do that instead of crashing".
+
+**Big idea:** the team from Day 14 works, but it is a **prototype**. Day 15 runs the same team like a **well-run office**: one rule book for settings, one phone line to the AI that redials when it fails, a diary with timestamps, a guard at the door that checks requests, and a list of who may use which tool. The *workflow* is the same; the *quality* is higher.
+
+The code is now split into folders: `agent/` (manager and whiteboard), `workers/` (research, coding, reviewer) and a few helper files at the top.
+
+### `config.py`: the rule book
+
+```python
+MODEL = os.getenv("MODEL", "qwen3:4b")
+MAX_REVISIONS = int(os.getenv("MAX_REVISIONS", "8"))
+```
+
+- `os.getenv("NAME", "default")` means "read the setting called NAME from the private `.env` file; if it is missing, use the default". All settings are in one file instead of scattered numbers.
+- `int(...)` is needed because settings arrive as **text**; `"8"` is turned into the number 8.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `MODEL` | Which AI answers | `qwen3:4b` |
+| `BASE_URL` | Where the AI server lives | local Ollama |
+| `API_KEY` | Password for that server (Ollama ignores it) | `ollama` |
+| `MAX_REVISIONS` | Most times the Coder may run | 8 |
+| `MAX_RETRIES` | AI call attempts before giving up | 3 |
+| `TIMEOUT` | Seconds to wait for the AI | 60 |
+
+### `logger.py`: the office diary
+
+```python
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+logger = logging.getLogger("agent")
+```
+
+Set up **once**: every line written by the logger starts with the **time**, a **level** (INFO = news, WARNING = caution, ERROR = problem) and the message, e.g. `2026-12-05 08:49:08 | INFO | message`. Other files just write `from logger import logger` and then `logger.info("...")`. Unlike `print`, it records *when* things happened.
+
+### `llm.py`: the one phone line to the AI
+
+```python
+client = OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=TIMEOUT)
+
+def call_llm(messages):
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            response = client.chat.completions.create(model=MODEL, messages=messages)
+            return response.choices[0].message.content
+        except Exception as e:
+            logger.error(f"LLM request failed: {e}")
+            if attempt == MAX_RETRIES:
+                raise RuntimeError("LLM request failed after ...")
+            time.sleep(attempt * 2)
+```
+
+- **Every** AI call in the project goes through this one job, instead of each file making its own phone.
+- `for attempt in range(1, MAX_RETRIES + 1)` tries up to 3 times (1, 2, 3).
+- `try:` makes the call and, on success, immediately `return`s the reply text.
+- `except Exception as e:` catches any failure, logs it, and, if this was the last attempt, stops with a clear `RuntimeError`.
+- Otherwise it **waits** `attempt * 2` seconds (2 s, then 4 s) with `time.sleep` and tries again. A short pause often fixes a temporary glitch.
+- `timeout=TIMEOUT` stops the program from waiting forever.
+
+### `validation.py`: the guard at the door
+
+```python
+def validate_task(task):
+    if not task:
+        raise ValueError("Task cannot be empty.")
+    task = task.strip()
+    if len(task) > 5000:
+        raise ValueError("Task is too long.")
+    return task
+```
+
+Checks your request **before any slow AI call**. `if not task:` catches an empty text; `strip()` trims spaces; `len(task) > 5000` refuses an enormous request. A refused request raises `ValueError`, a polite stop signal that `main.py` shows as a message, not a crash. (Note: a request made only of spaces passes the first check and ends up empty after `strip()`.)
+
+### `permissions.py`: who may use which tool
+
+```python
+TOOL_PERMISSIONS = {
+    "research": {"get_weather", "read_file"},
+    "coding":   {"read_file"},
+    ...
+}
+
+def is_tool_allowed(agent_name, tool_name):
+    allowed_tools = TOOL_PERMISSIONS.get(agent_name, set())
+    return tool_name in allowed_tools
+```
+
+A **guest list** per worker (a `{ }` of names is a *set*, a bag with no repeats). `is_tool_allowed` answers True only if the tool is on that worker's list; an unknown agent gets an empty list, so it is denied everything ("deny by default"). `demonstrate_permissions()` prints a small `ALLOWED / DENIED` table for four examples; `{agent_name:10}` pads names so the columns line up. This is a **demonstration** only; the workers do not use tools yet.
+
+### `agent/state.py`
+
+The same whiteboard as Day 14: `task`, `research`, `code`, `review`, `history`, `revision_count`.
+
+### `workers/research_agent.py`, `workers/coding_agent.py`, `workers/reviewer_agent.py`
+
+The same three job descriptions as Day 14 (Researcher, Coder, Reviewer who answers in JSON). The only change: instead of building their own phone to the AI, they all call `call_llm(messages=[...])`. In `research_agent.py` the old private phone is left as `#` comment lines. The reviewer still turns the reply into a form with `json.loads`.
+
+### `agent/manager.py`: the boss, now with safeguards
+
+The same loop as Day 14, with these upgrades:
+- `from config import MAX_REVISIONS`: the limit comes from the rule book, not a fixed number.
+- `run_manager` starts with `task = validate_task(task)` (guard at the door).
+- Every important moment is written with `logger.info(...)` (starting, each worker chosen, finishing) and `logger.warning(...)` when the limit is hit.
+- **A bug fix:** the revision limit now applies **even when no review exists yet** (`if state["revision_count"] >= MAX_REVISIONS`). On Day 14 a manager that kept answering "coding" could loop forever because the review is cleared after every coding run.
+- `choose_worker` calls `call_llm(...)` and returns `response.strip().lower()`.
+
+### `main.py`: where you start it
+
+Asks for a task, runs `run_manager(task)` inside `try: ... except ValueError as e:`. If the guard refused the request, it prints `Validation error: ...` and `return`s (stops). Otherwise it prints RESEARCH, CODE and REVIEW, then runs the permissions demonstration.
+
 ## 4. Key concepts
 
 | Concept | Meaning |

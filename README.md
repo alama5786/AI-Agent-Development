@@ -94,6 +94,23 @@ flowchart LR
     ME -.-> LLM
 ```
 
+## Reading the code with no Python knowledge
+
+| You will see | Plain meaning |
+|---|---|
+| `import X` / `from X import Y` | Bring in a ready-made tool box (or one tool from it) written by someone else |
+| `name = something` | Put `something` in a labelled box called `name` |
+| `name(...)` | Do the job called `name`, using what is in the brackets |
+| `def name():` | Teach the computer a new job called `name`; the indented lines are its steps |
+| `@something` | A sticker on the job below it that changes how it is treated (for example, "the AI may use this") |
+| `return` | Hand back the answer of a job |
+| `[ ... ]` and `{ ... }` | A list of items, and a set of labelled items |
+| `for x in items:` | Do the indented steps once for each item |
+| `await` | Wait here until the reply arrives |
+| `if __name__ == "__main__":` | Only do this when the file is started directly |
+
+Every folder's README has a section that explains each of its code files in plain words ("Code explained in plain words"; in `19_LangChain` it is called "The code explained line by line").
+
 ## Folders
 
 | Day | Folder | Concept |

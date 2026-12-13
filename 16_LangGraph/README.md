@@ -175,6 +175,106 @@ return {"approval": decision}          # needs "approval" in AgentState!
 | `agent/loop.py`, `agent/test_state.py` | Old day 9 leftovers with broken imports; **not used** |
 | `.env` | `BASE_URL`, `API_KEY`, `MODEL` |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `{ }` with labels is a form, `async`/`await` marks a job that must wait for another program. New idea today: a job can be **written inside another job**, and a job can be **handed to another part of the program as an input**.
+
+**Big idea:** on Day 9 the agent was a `while` loop. Now it is drawn as a **board-game map** with the library **LangGraph**:
+- each **square** (a *node*) is one job: `planner`, `approval`, `tool`, `answer`;
+- the **arrows** (*edges*) say which square comes next, and some arrows depend on an answer ("conditional");
+- the map has a **save button** (a *checkpointer*) so the game can stop at a square and carry on later;
+- and a new square, **approval**, makes the agent **stop and ask a human** before it uses any tool.
+
+All code is in `main.py`, `graph.py` and the `agent/` folder.
+
+### `agent/state.py`: the notebook's shape
+
+```python
+class AgentState(TypedDict):
+    user_request: str
+    current_step: int
+    max_steps: int
+    actions: list
+    observations: list
+    action: str
+    approval: str
+    finished: bool
+    final_answer: str
+```
+
+A `TypedDict` is a **form with named boxes and the type of thing each box holds** (`str` = text, `int` = whole number, `list` = a row of items, `bool` = yes/no). LangGraph needs this so it knows what the notebook looks like. Two boxes are new compared with Day 9: `action` (the planner's latest choice) and `approval` (the human's answer, `yes` or `no`).
+
+### `agent/server.py`, `agent/mcp_client.py`, `agent/executor.py`
+
+- `server.py` is the shop of helpers from Day 13: `current_time`, `roll_dice`, `generate_password(length=12)`.
+- `mcp_client.py` is the shopping assistant (`connect`, `disconnect`, `discover_tools`, `execute_tool`). It starts the shop with `Client("agent/server.py")`, so run the program from the `16_LangGraph` folder.
+- `executor.py`: `execute_action(action, state, client)` buys the chosen item and returns the text inside the package (`result.content[0].text`).
+
+### `agent/planner.py`
+
+Shows the AI the request, finished actions, observations and the menu of helpers, with rules (one action, no repeats, say `FINISH` when satisfied, reply with the name only). It returns the tool name or `FINISH`.
+
+### `agent/runner.py`: only the answer-writer is still used
+
+`format_answer(state)` asks the AI for a natural reply from the actions and observations without mentioning planning or tools. The older Day 9 starter code in this file is **commented out** (every line starts with `#`) because the graph replaced it.
+
+### `graph.py`: the map itself
+
+**Nodes (the squares):**
+
+| Node | What it does |
+|---|---|
+| `planner_node` | Asks the planner for the next action. Returns two things to write on the notebook: `"action"` and `"finished": action == "FINISH"` (`==` means "is equal to"). |
+| `approval_node` | **Pauses the game.** `interrupt({"message": "Approve this tool call?", "action": ...})` stops the graph and hands the question out. When the human's answer comes back, it is saved in `approval`. |
+| `tool_node` | Runs the chosen helper, then returns the **updated** lists: observations (old list + new note), actions (old list + this one) and `current_step + 1`. |
+| `answer_node` | Writes the final reply with `format_answer`, prints it and sets `finished` to True. |
+
+`create_planner_node(tools)` and `create_tool_node(client)` are **"job-makers"**: each defines an inner job and returns it, so the inner job can use `tools` or `client` without them being passed every time. A node never changes the notebook directly; it **returns the boxes it wants to change**, and LangGraph applies them.
+
+**Signposts (the "which way?" jobs):**
+
+| Job | Question and answers |
+|---|---|
+| `route_after_planner` | Action is `FINISH`? → `finish`, else → `approval` |
+| `route_after_approval` | Human said `yes`? → `approved`, else → `rejected` |
+| `route_after_tool` | Steps used up (`current_step >= max_steps`)? → `stop`, else → `continue` |
+
+**`build_graph(tools, client)`** draws the map:
+
+```python
+builder = StateGraph(AgentState)
+builder.add_node("planner", create_planner_node(tools))
+builder.add_node("approval", approval_node)
+builder.add_node("tool", create_tool_node(client))
+builder.add_node("answer", answer_node)
+
+builder.add_edge(START, "planner")
+builder.add_conditional_edges("planner",  route_after_planner,  {"approval": "approval", "finish": "answer"})
+builder.add_conditional_edges("approval", route_after_approval, {"approved": "tool", "rejected": "answer"})
+builder.add_conditional_edges("tool",     route_after_tool,     {"continue": "planner", "stop": "answer"})
+builder.add_edge("answer", END)
+
+return builder.compile(checkpointer=InMemorySaver())
+```
+
+- `add_node` puts a square on the map. `add_edge` draws a plain arrow. `add_conditional_edges` draws a **fork**: ask the signpost job, then follow the arrow named by its answer.
+- Read it as: START → planner → (finish → answer, or approval) → (yes → tool, no → answer) → tool → (more steps → planner again, or answer) → END.
+- `InMemorySaver()` is the **save button**. It keeps the paused game in the computer's memory so it can resume. It is lost when the program closes.
+
+### `main.py`: playing the game, with a human in the loop
+
+1. `connect()` to the shop, list the helpers, `build_graph(tools, client)`.
+2. Ask for your request and make the starting notebook (`initial_state`) with `max_steps` 5.
+3. `config = {"configurable": {"thread_id": "demo-1"}}` names **this game** so the save button knows which one to resume.
+4. `result = await graph.ainvoke(initial_state, config)` starts the game. It runs until it ends **or hits the approval square and pauses**.
+5. The `while True:` loop checks for a pause: `result.get("__interrupt__")`. If there is none, `break` (finished). If there is, it prints the banner **HUMAN APPROVAL REQUIRED**, the message and the tool name, and asks `Approve? (yes/no)`.
+6. `graph.ainvoke(Command(resume=decision), config)` **resumes** the saved game, passing your answer into the paused `interrupt(...)`. The loop then checks again, because the next tool may need approval too.
+7. The final state is printed. `try: ... finally:` guarantees the shop connection is closed even if something fails.
+
+### Leftover files from earlier days
+
+- `agent/loop.py` and `agent/test_state.py` are old Day 9 files. They import from folders named `Day16.` and `Day09.` that are not in this project, so they **cannot run** and are not used by the graph. Only the graph in `graph.py` is the working loop.
+
 ## 3. Key concepts
 
 | Concept | Meaning |

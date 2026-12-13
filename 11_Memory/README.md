@@ -152,6 +152,109 @@ if fact != "NONE": save_semantic_memory(fact)
 | `test_memory.py`, `test_memory_extractor.py`, `test_state.py`, `test_task_planner.py` | Manual tests |
 | `memory.db` | Created at run time (SQLite file) |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Files `server.py`, `mcp_client.py`, `executor.py`, `test_state.py` and `test_task_planner.py` are unchanged from Days 8-10. New words today: **database** (a filing cabinet saved on disk), **SQL** (the language used to talk to it) and **JSON** (a way of writing a list of numbers as plain text). Everything is inside `agent/`.
+
+**Big idea:** until now the agent forgot everything when the program closed. Now it keeps a **diary** in a file called `memory.db`. At the start of a request it **looks up** anything relevant from the past, and at the end it **writes down** what happened, plus any lasting fact about you.
+
+Two kinds of memory are used:
+- **Episodic**: a copy of the whole exchange ("you asked this, I replied that").
+- **Semantic**: one short, lasting fact ("The user's name is Aziz").
+
+### `memory.py`: the diary
+
+**`create_database()`**: opens (or creates) the file `memory.db` and makes a table, a sheet with columns:
+
+| Column | Holds |
+|---|---|
+| `id` | A number that counts up by itself |
+| `user_message` | What you said (or the fact) |
+| `assistant_message` | What the AI replied (empty for facts) |
+| `embedding` | The meaning of the text as numbers, written as JSON text |
+| `created_at` | The date and time, filled in automatically |
+
+`CREATE TABLE IF NOT EXISTS` means "only if it is not there yet", so calling it on every run is safe. `connection.commit()` saves, `connection.close()` shuts the file.
+
+**`create_embedding(text)`**: asks the `nomic-embed-text` AI to turn text into numbers that capture its meaning (same idea as Day 6).
+
+**`cosine_similarity(v1, v2)`**: scores how close two lists of numbers are in meaning: 1 = same, 0 = unrelated (Day 6).
+
+**`save_memory(user_message, assistant_message)`**
+
+```python
+text = user_message + "\n" + assistant_message
+embedding = create_embedding(text)
+cursor.execute("INSERT INTO memories (user_message, assistant_message, embedding) VALUES (?,?,?)",
+               (user_message, assistant_message, json.dumps(embedding)))
+```
+
+Glue the question and the answer into one text, turn it into numbers, and **add a row**. The `?` marks are safe slots for the values (this stops a nasty trick called SQL injection). `json.dumps` turns the list of numbers into text so the database can store it.
+
+**`search_semantic_memories(query, top_k=3, threshold=0.50)`**: the lookup.
+1. Turn your new request into numbers.
+2. Read **every** row from the table (`SELECT ... FROM memories`, `fetchall()`).
+3. For each row, `json.loads` turns the text back into numbers and the job scores it against your request.
+4. Keep rows scoring at or above **0.50** (`threshold`), sort them best first (`sort(..., reverse=True)`), and return at most 3 (`results[:top_k]` means "the first three").
+5. This is why "What is my name?" finds "my name is Aziz": the **meaning** is close, even though the words differ.
+
+**`save_semantic_memory(fact)`**: stores one fact as a row with an empty `assistant_message`.
+
+> Known bug: this job calls `json.dump(embedding)` instead of `json.dumps(embedding)`, so saving a fact fails. See "Known issues" below.
+
+### `memory_extractor.py`: deciding what is worth keeping
+
+`extract_memory(user_message, assistant_message)` sends the exchange to the AI with a checklist. **Keep**: preferences, interests, goals, skills, projects, important facts. **Do not keep**: temporary questions, the current time, calculations, one-off requests, tool results, small talk. The AI replies with the single fact, or `NONE`. Without this filter the diary would fill with useless noise.
+
+### `state.py`
+
+Same notebook as Day 10, plus a `memories` list and `add_memory(state, memory)` to put each recalled memory in it.
+
+### `task_planner.py`
+
+Same as Day 10, plus **Critical Rules**: for greetings, personal introductions, questions about past chats ("what is my name?") and general knowledge ("explain gravity"), return **no tasks** (or `NONE`). Those need no helper; the agent can answer straight away.
+
+### `planner.py`
+
+Same two-line `TASK:` / `TOOL:` format as Day 10, but the prompt now also shows `Relevant Previous Memories`, and extra rules (9-12) say: use memories; if the request can be answered without a tool, or the task list is empty, reply just `FINISH`; never invent a tool name or write `TOOL: none`.
+
+### `answer.py`
+
+Same as Day 10, but the prompt now includes the recalled memories and tells the AI "use relevant previous memories when they help answer".
+
+### `loop.py`: the loop with a diary
+
+The same loop as Day 10, with three additions:
+
+```python
+memories = search_semantic_memories(user_request, top_k=3)
+for memory in memories:
+    add_memory(state, memory)
+```
+**Recall** at the very start: fetch the 3 closest memories and put them in the notebook.
+
+```python
+if decision.strip() == "FINISH":
+    finish(state, format_answer(state))
+    save_memory(user_request, format_answer(state))
+    fact = extract_memory(user_request, format_answer)
+    if fact != "NONE":
+        save_semantic_memory(fact)
+    break
+```
+**Save** when the planner says `FINISH`: write the answer, store the exchange in the diary, then ask the AI whether there is a lasting fact (`!=` means "is not equal to") and store it unless it said `NONE`.
+
+> Known issues here: `format_answer(state)` is called twice (two AI calls and possibly two different answers), and `extract_memory` is given the **function** `format_answer` instead of the answer text. See "Known issues" below.
+
+### `runner.py`
+
+As on Day 10, plus a call to `create_database()` first, so the diary file exists before anything reads or writes it.
+
+### Test scripts
+
+- `test_memory.py`: creates the table, saves three memories (a name and two learning topics) and searches for "What is my name". Prints each match with its score.
+- `test_memory_extractor.py`: gives the extractor a sentence about a learning goal and prints the fact it returns (it should not be `NONE`).
+
 ## 3. Key concepts
 
 | Concept | Meaning |

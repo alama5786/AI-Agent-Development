@@ -107,6 +107,69 @@ ask project.txt Who is on the team?
    -> LLM -> print
 ```
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Files that are unchanged from earlier days (`tool_manager.py`, the three helpers in `tools.py`, the two test scripts) are explained in the Day 4 README: they check your words for *time*, *dice* or *password* and run the matching helper.
+
+### New helper in `tools.py`: `read_text_file`
+
+```python
+def read_text_file(file_path):
+    try:
+        with open(file_path, 'r') as file:
+            return file.read()
+    except FileNotFoundError:
+        return f"Error: The file '{file_path}' was not found."
+    except Exception as e:
+        return f"An error occurred while reading the file: {e}"
+```
+
+- It opens a text file and gives back everything written in it.
+- `try: ... except ...` means "**try** this; if something goes wrong, do the `except` part instead of crashing". Two kinds of trouble are handled: the file does not exist (`FileNotFoundError`), or anything else (`Exception`).
+- `with open(file_path, 'r') as file:` opens the file for reading (`'r'`) and closes it again automatically. `file.read()` returns all of its text.
+- The errors are returned as **normal sentences**, not crashes, so the chat keeps running and shows you the problem.
+
+### `test_tool_file.py`
+
+Reads `data/notes.txt` using a full address on the computer and prints it. If your project lives somewhere else, change the address.
+
+### `assistant.py`: two new commands
+
+The setup (role menu, secret system message, `client`) is the same as Days 2 and 4. New code lives in the loop.
+
+**Command 1: `summarize notes.txt`**
+
+```python
+text = user_input.lower()
+if text.startswith("summarize "):
+    filename = user_input[len("summarize "):].strip()
+    file_content = read_text_file("data/" + filename)
+    prompt = f"Summarize the following document:\n\n{file_content}"
+    response = client.chat.completions.create(model=os.getenv("MODEL"), messages=[{"role": "user", "content": prompt}])
+    print("\nAI: " + response.choices[0].message.content)
+    continue
+```
+
+- `startswith("summarize ")` asks "does the line begin with this word?".
+- `user_input[len("summarize "):]` **cuts off** the first 10 letters, keeping only the file name. `.strip()` removes spaces at the ends.
+- The file is read from the `data` folder, **pasted into a message** after the words "Summarize the following document:", and sent to the AI. The AI never opens files itself; the program reads the file and hands over the text.
+- `continue` means "done with this turn, go back and wait for the next question".
+
+**Command 2: `ask notes.txt what is the deadline?`**
+
+```python
+parts = user_input.split(maxsplit=2)
+filename = parts[1].strip()
+question = parts[2].strip()
+```
+
+- `split(maxsplit=2)` cuts the sentence at spaces, but **at most two cuts**, giving three pieces: the word `ask`, the file name, and the whole rest of the sentence as the question. Pieces are numbered from 0, so `parts[1]` is the file and `parts[2]` the question. (`print(parts)` is a leftover debug line.)
+- The prompt then says: "here is a document and a question; answer from the document; if the answer is not in it, say so". This rule is what stops the AI from **making things up**.
+
+**The order of checks in the loop:** summarize, then ask, then the keyword tools, then the exit words, then a normal chat. The first one that applies handles the message.
+
+> Known bug in the file: the `break` after the goodbye message is at the wrong indentation, so a normal chat message ends the loop. See "Known issues" below.
+
 ## 5. Key concepts
 
 | Concept | Meaning |

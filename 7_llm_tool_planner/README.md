@@ -110,6 +110,74 @@ natural-language answer printed
 - It instructs: "respond with the tool name only, or `none`".
 - The reply is `.strip().lower()`-ed so it compares cleanly with the tool names.
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. `tools.py` and `test_tool.py` are unchanged from Days 4-5: they hold the three helpers (time, dice, password) and a manual check.
+
+**Big idea:** on Day 4 a **fixed word list** chose the helper. Now the **AI chooses**. Our code only does the work and the AI does the deciding and the friendly wording.
+
+### `planner.py`: ask the AI which helper to use
+
+```python
+def choose_tool(user_request):
+   planner_prompt = f"""
+You are an AI assistant.
+Available tools:
+1. get_current_time: Returns the current time.
+2. roll_dice: Rolls a dice and returns the result.
+3. generate_password: Generates a random password of specified length.
+if no tool is suitable for the user's request, respond with 'none'.
+...
+User request: {user_request}
+Please respond with the tool name only ... or 'none' ...
+"""
+    response = client.chat.completions.create(model=os.getenv("MODEL"), messages=[...])
+    tool_choice = response.choices[0].message.content.strip().lower()
+    return tool_choice
+```
+
+- The job takes your sentence and builds a **menu card** for the AI: the helpers it may pick, what each does, and "answer with the name only". Forcing a one-word answer makes the reply easy to check.
+- `f"""..."""` is a long piece of text with a hole `{user_request}` filled in with your sentence.
+- `.strip().lower()` tidies the reply: removes stray spaces and capitals, so ` Roll_Dice ` becomes `roll_dice`. The job returns that name.
+- The extra message `"your are an AI planner"` is the secret system instruction. The role is written in capitals (`"SYSTEM"`), which some servers accept and others may not.
+
+### `test_planner.py`
+
+Asks three sample requests ("What is the current time?", "Roll a dice for me.", "Generate a random password.") and prints which helper the AI chose. It needs the AI running.
+
+### `assistant.py`: plan, act, respond
+
+```python
+tool = choose_tool(user_input)
+
+if tool == "get_current_time":
+    result = get_current_time()
+elif tool == "roll_dice":
+    result = roll_dice()
+elif tool == "generate_password":
+    length = 12
+    result = generate_password(length)
+else:
+    result = "I'm sorry, I cannot assist with that request."
+```
+
+- **Plan:** the AI names a helper. **Act:** `if / elif / else` is a chain of questions (is it this? else is it that? ...) and the first match runs the real helper. `==` means "is equal to". The password length is fixed at 12 here.
+
+```python
+prompt = f"""You are an AI assistant.
+User request: {user_input}
+Tool chosen: {tool}
+Tool result: {result}
+Please provide a response to the user based on the tool result and the user request.
+"""
+response = client.chat.completions.create(...)
+print("\nAI: " + response.choices[0].message.content.strip())
+```
+
+- **Respond:** a **second** call gives the AI the question, the chosen helper and the raw result, and asks it to write a friendly reply. So "roll a dice" becomes "You rolled a 4!" instead of a bare `4`.
+- This chat has **no memory**: each turn is sent on its own.
+- The exit check, `client` and loop are the same as Day 1.
+
 ## 4. Key concepts
 
 | Concept | Meaning |

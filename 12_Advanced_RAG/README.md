@@ -142,6 +142,106 @@ return rerank(query, sorted_candidates, top_k=3)                  # C
 | `document/python.txt` | The knowledge source |
 | `chroma_db/` | Vector database files, created at run time (safe to delete; rebuilt on the next run) |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `for x in items:` repeats for each item, `{ }` with labels is a form, `[ ]` is a list.
+
+**Big idea:** Day 6 picked **one whole document**. Real documents are long, so Day 12 does it like a good librarian:
+1. **Cut** the book into small passages (*chunks*).
+2. Turn each passage into **meaning-numbers** (*embeddings*) and file them in a proper filing cabinet (*ChromaDB*).
+3. When asked, fetch the closest passages, score them by **meaning and by exact words** (*hybrid*), and have the AI **re-judge** them (*reranking*).
+4. Only then does the AI write the answer, using those passages alone.
+
+### `chunker.py`: step 1, cut the book
+
+```python
+words = text.split()
+chunks = []
+start = 0
+chunk_id = 0
+while start < len(words):
+    end = start + chunk_size
+    chunk_text = " ".join(words[start:end])
+    chunks.append({"text": chunk_text, "source": source, "chunk_id": chunk_id})
+    chunk_id += 1
+    start += chunk_size - overlap
+return chunks
+```
+
+- `text.split()` cuts the document into a list of words.
+- Think of a **window of 200 words sliding along the text**. Each stop, the words in the window (`words[start:end]`) are glued back into one passage with `" ".join(...)` and saved with a label saying which document it came from and its number.
+- The window then moves forward by `200 - 50 = 150` words, so each passage **shares 50 words** with the one before. A sentence cut at the edge still appears whole in the next passage.
+- It stops when the window passes the last word.
+
+### `embeddings.py`: step 2, meaning-numbers
+
+- `create_embedding(text)`: asks the local `nomic-embed-text` AI (running through Ollama on your computer) to turn text into a long list of numbers that captures its meaning. Similar meaning, similar numbers.
+- `embed_chunks(chunks)`: does that for every passage and returns the same passages with an extra `embedding` entry.
+
+### `chroma_store.py`: step 3, the filing cabinet
+
+```python
+client = chromadb.PersistentClient(path="./chroma_db")
+collection = client.get_or_create_collection(name="documents")
+```
+`PersistentClient` keeps the cabinet **on disk** in the folder `chroma_db`, so it survives restarts. `get_or_create_collection` opens the drawer called `documents`, or makes it if missing.
+
+- `add_chunks(chunks)`: splits each chunk into four parallel lists (texts, number-lists, unique ids like `python.txt_3`, and labels with source and chunk number) and calls `collection.upsert(...)`. **Upsert** = "insert, or overwrite if this id exists", so running the program again does not create duplicates.
+- `search(query_embedding, top_k=5)`: asks the cabinet for the 5 passages **closest** to the question's numbers. It reports a `distance` for each: **smaller = closer**.
+
+### `retriever.py`: scoring helpers
+
+- `cosine_similarity` scores how close two number lists are (1 = same meaning, 0 = unrelated), as on Day 6.
+- `keyword_score(query, text)` counts **exact words**:
+  ```python
+  query_words = set(query.lower().split())
+  text_words = set(text.lower().split())
+  matches = query_words & text_words
+  return len(matches) / len(query_words)
+  ```
+  A `set` is a bag of distinct words with no repeats. `&` keeps the words found in **both** bags. The score is "what share of the question's words appear in the passage" (0.0 to 1.0). If the question is empty, it returns 0 to avoid dividing by zero. This catches exact names and codes that meaning-numbers can blur.
+- `semantic_search` and `hybrid_search` are **in-memory versions** for learning (rank passages by meaning only, or by `0.7 x meaning + 0.3 x keywords`). The running app does **not** use them; it only borrows `keyword_score`.
+
+### `reranker.py`: step 5, an AI judge
+
+```python
+for candidate in candidates:
+    prompt = ... "Give a relevance score from 0 to 100 ... Return ONLY the number."
+    response = client.chat.completions.create(model=MODEL, messages=[...], temperature=0)
+    try:
+        score = float(score_text)
+    except ValueError:
+        score = 0
+    scored.append({**candidate, "rerank_score": score})
+scored.sort(key=lambda item: item["rerank_score"], reverse=True)
+return scored[:top_k]
+```
+
+- For each passage, the AI reads the question and the passage and answers with a number from 0 (irrelevant) to 100 (directly answers it). `temperature=0` makes the AI **steady and repeatable**, not creative.
+- `try / except ValueError`: if the AI answers with anything that is not a number, count it as 0 instead of crashing.
+- `{**candidate, "rerank_score": score}` copies everything about the passage and **adds the new score**. Then everything is sorted best-first and the best `top_k` (3) are kept.
+- This is slower (one AI call per passage) but more accurate than numbers alone.
+
+### `advanced_rag.py`: the pipeline that joins the steps
+
+**`build_rag(text, source)`** is the *indexing* part: chunk (200 words, overlap 50) → embed → store in ChromaDB.
+
+**`retrieve(query, top_k=5)`** is the *search* part:
+1. Turn the question into numbers.
+2. **Stage A:** ask ChromaDB for the 5 nearest passages. The answer comes wrapped in an extra list (it can handle several questions at once), so `["documents"][0]` picks ours.
+3. **Stage B (hybrid score):** for each passage, `semantic = 1 / (1 + distance)` turns "smaller is closer" into "bigger is closer"; `keyword` is the exact-word share; and `combined = 0.7 * semantic + 0.3 * keyword` (70% meaning, 30% exact words). Sort by `combined`.
+4. Print which passages are candidates.
+5. **Stage C:** the AI judge (`rerank`) keeps the best 3.
+
+### `generator.py`: the answer, the "G" in RAG
+
+Glues the chosen passages into one block (`"\n\n".join(...)`) and asks the AI to answer **using only that text**. Rules in the prompt: do not invent; if the answer is missing, say the information is not available; be clear and concise. This keeps the answer grounded in the document.
+
+### `main.py`: where you start it
+
+- `DOCUMENT_PATH` finds `document/python.txt` **relative to the file itself** (`Path(__file__)`), so it works from any folder.
+- It reads the text, runs `build_rag(...)` once ("Building RAG knowledge base..."), then loops: ask for a question, `retrieve(...)`, print the source ranking, `generate_answer(...)`, print the answer. Typing `exit` or `quit` ends it.
+
 ## 3. Key concepts
 
 | Concept | Meaning |

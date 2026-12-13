@@ -135,6 +135,90 @@ All are `async`, because the client talks to another process.
 ```
 This is a **single-shot** agent: one request, one tool, one answer. There is no loop yet (day 9).
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. New words today: **`async` / `await`** (a job that has to *wait* for another program; `await` means "wait here for the reply") and a **class-less "client"**, which is simply a connection to the shop of helpers.
+
+**Big idea:** on Day 7 the helpers lived inside our program. On Day 8 they live in a **separate program, the MCP server (a shop)**. Our agent walks in, **asks what is on the shelf**, picks an item and buys it.
+
+### `server.py`: the shop
+
+```python
+mcp = FastMCP("Time Server")
+
+@mcp.tool()
+def current_time():
+    """ returns the current date and time in a human-readable format """
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+```
+
+- `FastMCP("Time Server")` opens a shop with a name.
+- `@mcp.tool()` is the **sticker** "put this job on the shelf for customers". The sentence in `""" """` is the **price tag description**: the AI reads it to decide whether the item fits the request, so it must be accurate.
+- `current_time` returns the time as `year-month-day hours:minutes:seconds`.
+- `roll_dice` returns a random number 1-6 (`random.randint(1, 6)`).
+- `generate_password` builds a 12-symbol password: `''.join(secrets.choice(characters) for _ in range(12))` means "pick one random symbol 12 times and glue the picks together". `secrets` is the safe random picker.
+- At the bottom, `if __name__ == "__main__":` means "only when this file is started directly", then `mcp.run()` opens the shop. You never start it yourself: the client launches it.
+
+### `mcp_client.py`: the shopping assistant (four small jobs)
+
+| Job | What it does in plain words |
+|---|---|
+| `connect()` | Starts `server.py` as a background program and opens a line to it (`Client("server.py")`). `__aenter__` is the formal "open the door", kept open for later calls. Returns the connection. |
+| `discover_tool(client)` | Asks the shop "what do you sell?" (`list_tools()`) and returns the list; each item has a `.name` and `.description`. |
+| `execute_tool(client, tool_name, args=None)` | Buys one item by name. `args` is an optional order form (extra details); if none is given, an empty one `{}` is sent. |
+| `disconnect(client)` | Politely leaves and closes the shop (`__aexit__`). |
+
+### `test_client.py`
+
+A hand test **without the AI**: connect, list the tools, buy `current_time`, print the text (`result.content[0].text` opens the package the shop returns), disconnect. `asyncio.run(main())` is the starter motor for any `async` job.
+
+### `agent.py`: the whole trip, one question
+
+```python
+def build_tool_descriptions(tools):
+    tool_descriptions = ""
+    for tool in tools:
+        tool_descriptions += f"""
+        Tool: {tool.name}
+        Description: {tool.description}
+        """
+    return tool_descriptions
+```
+Turns the shop's list into **plain text** for the AI: for each item, its name and description. The menu is *discovered*, not typed by hand.
+
+```python
+def planner(user_request, tools):
+    ...prompt: "You are an AI Planner. Available Tools: ... Select best tool. Reply only tool name."
+    tool_name = response.choices[0].message.content.strip()
+    return tool_name
+```
+The AI reads the menu and your request and answers with **one item name**.
+
+```python
+def generate_response(user_request, tool_result):
+    ...prompt: "The user asked ... The tool returned ... Respond naturally, concisely, do not mention tools."
+```
+A second AI call turns the raw result into a friendly sentence.
+
+```python
+async def main():
+    client = await connect()                       # 1 enter the shop
+    tools = await discover_tool(client)            # 2 read the shelf
+    user_request = input("\nYou: ")                # 3 you ask
+    tool_name = planner(user_request, tools)       #   the AI chooses
+    tool_result = await execute_tool(client, tool_name)   # 4 buy it
+    final_answer = generate_response(user_request, tool_result)  # 5 friendly reply
+    print(final_answer)
+    await disconnect(client)                       # 6 leave
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+- The six numbered lines match the six steps in the architecture diagram. Every line with `await` is a moment when the program waits for the shop.
+- Inside `main`, the name `client` means the **shop connection**, even though outside it means the AI phone. The comment in the file points this out.
+- It handles **one question, then ends**. Day 9 adds a loop.
+
 ## 6. Key concepts
 
 | Concept | Meaning |

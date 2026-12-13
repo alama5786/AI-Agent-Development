@@ -132,6 +132,93 @@ sequenceDiagram
 | `weather-mcp-server/server.py` | HTTP server: `get_weather(city)` |
 | `.env` | `BASE_URL`, `API_KEY`, `MODEL` |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `{ }` with labels is a form, `async`/`await` marks a job that must wait for another program.
+
+**Big idea:** Day 8 had one shop of helpers. Day 13 has **several shops**: a *time* shop that the program opens itself, and a *weather* shop that runs separately and is reached through a **web address**. A **registry** (a phone book) remembers **which shop sells which item**, so the agent can ask for any item by name. The AI also now fills in **order forms** (arguments), such as `get_weather(city="Delhi")`.
+
+### The two shops
+
+**`time-mcp-server/server.py`**: three items on the shelf: `current_time`, `roll_dice` and `generate_password(length: int = 12)`.
+- `@mcp.tool()` is the sticker "list this job as an item". The sentence in `""" """` is the price tag the AI reads.
+- `length: int = 12` says "this item takes a whole number, 12 if you do not say". This becomes part of the **order form** the AI sees, so it knows it may choose a length.
+- Passwords come from `secrets.choice` (a safe random picker), once per position.
+- It is **started by the program itself** over `stdio` (text input and output of a background program).
+
+**`weather-mcp-server/server.py`**: one item, `get_weather(city: str)`.
+- It keeps a small price list `{ "Delhi": "Sunny, 32°C", ... }` and returns `weather_data.get(city, "Weather data not available.")`, meaning "look the city up, or give this fallback text". The data is invented for the demo.
+- At the bottom `mcp.run(transport="http", host="127.0.0.1", port=8000)` opens the shop **on the web address `http://127.0.0.1:8000/mcp`** of your own computer. You must start it yourself in a separate terminal and leave it running.
+
+### `mcp_client.py`: the shopping assistant for ONE shop
+
+Four small jobs: `connect(server)` opens a line to one shop, `discover_tools(client)` asks what it sells, `execute_tool(client, tool_name, arguments)` buys one item with its order form (empty if none), and `disconnect(client)` leaves. The clever part: `Client(server)` **works out the kind of connection by itself**: a path ending in `.py` starts a background program; a web address connects over HTTP.
+
+### `mcp_manager.py`: the phone book
+
+```python
+async def create_tool_registry(servers):
+    clients = []
+    tool_registry = {}
+    for server in servers:
+        client = await connect(server)
+        clients.append(client)
+        tools = await discover_tools(client)
+        for tool in tools:
+            tool_registry[tool.name] = {"client": client, "tool": tool}
+    return clients, tool_registry
+```
+
+For each shop on the list: connect, ask what it sells, and write each item into the phone book as **item name → (which shop connection, item details)**. If two shops sell an item with the same name, the later one wins.
+
+- `run_tool(tool_registry, tool_name, arguments)`: looks the name up (`tool_registry.get(tool_name)`). If it is **not in the book** (the AI invented a name), it raises a clear error `Unknown tool`. Otherwise it sends the order to the right shop.
+- `close_servers(clients)`: leaves every shop.
+
+### `registry_demo.py`: test without the AI
+
+Connects to both shops, prints every item name in the phone book, and buys `get_weather` for Delhi. `try: ... finally: ...` means "whatever happens, **always** close the shops at the end". Use it to check the shops before running the whole agent.
+
+### `state.py`: the notebook
+
+Same as Day 9: `user_request`, `current_step`, `max_steps`, `actions`, `observations`, `finished`, `final_answer`, with `add_action`, `record_observation`, `next_step`, `can_continue` and `finish`. The difference: an **action** is now a form like `{"tool": "get_weather", "arguments": {"city": "Delhi"}}`.
+
+### `planner.py`: the AI decides, in JSON
+
+- `build_tool_descriptions` lists every item with its name, description and **input schema** (the order form: which details it needs and what type).
+- `planner(state, tools)` shows the AI the request, finished actions, observations and menu, with rules (one action, no repeats, return **only valid JSON**). The answer must look like:
+  ```
+  {"tool": "tool_name", "arguments": {"argument_name": "argument_value"}}
+  ```
+  or `{"tool": "FINISH", "arguments": {}}` when done.
+- `json.loads(result)` turns that text into a Python form. If the AI adds extra words, this step fails, so the prompt is strict. (In the file, `{{` and `}}` are how a real `{` and `}` are written inside an `f"""..."""` text.)
+
+### `executor.py`: the hands
+
+`execute_action(action, state, tool_registry)` reads the tool name and arguments from the form (`action.get("arguments", {})` = "use an empty form if there is none"), calls `run_tool`, then opens the package (`result.content[0].text`) and returns the text.
+
+### `loop.py`: plan, act, observe, repeat
+
+The same loop as Day 9: while steps remain, ask the planner; if `action["tool"] == "FINISH"`, write the final answer and stop; otherwise run the action, store it with its observation, and move to the next step. The planner, executor and answer-writer are **handed in as inputs**, so the loop does not care how they work.
+
+### `runner.py`: where you start it
+
+- The shop list: `"time-mcp-server/server.py"` (opened automatically) and `"http://127.0.0.1:8000/mcp"` (**must already be running**). The weather script path is commented out with `#`.
+- `format_answer(state)` asks the AI for a natural reply from the actions and observations.
+- `main()` builds the phone book, lists the items (`[entry["tool"] for entry in tool_registry.values()]` is a one-line "collect every item"), asks for your request, runs the loop, prints the answer, and closes every connection.
+
+### `auth_example.py`: a lock for a shop (not connected yet)
+
+```python
+EXPECTED_TOKEN = os.getenv("MCP_TOKEN")
+
+def authenticate(token):
+    if token != EXPECTED_TOKEN:
+        raise PermissionError("Authnetication Failed")
+    return True
+```
+
+A **token** is a secret password. The shop reads the correct one from the computer's settings (`MCP_TOKEN`), never from the code. `authenticate` compares what a visitor presents (`!=` means "is not equal to"); a wrong one is refused with `PermissionError`. This is a starting block and is not yet used by the shops.
+
 ## 3. Key concepts
 
 | Concept | Meaning |

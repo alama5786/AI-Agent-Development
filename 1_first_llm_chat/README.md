@@ -114,6 +114,62 @@ loop:
     print reply
 ```
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? The table "Reading the code with no Python knowledge" in the main `README.md` explains words like `import`, `def` and `=`. Short version: `import` brings in a ready-made tool box, `name = value` puts something in a labelled box, `name(...)` does a job, and `#` lines are notes for humans.
+
+**Both files start the same way:**
+
+```python
+from openai import OpenAI
+from dotenv import load_dotenv
+import os
+load_dotenv()
+client = OpenAI(api_key=os.getenv("API_KEY"), base_url=os.getenv("BASE_URL"))
+```
+
+- Bring in three tool boxes: `OpenAI` (a phone to call an AI), `load_dotenv` (reads a private settings file called `.env`) and `os` (lets the program look at the computer's settings).
+- `load_dotenv()` reads `.env`, which holds three secrets: `API_KEY` (a password), `BASE_URL` (the AI's address) and `MODEL` (which AI to talk to). Secrets live there so they are never written in the code.
+- `client = OpenAI(...)` dials the AI's address with the password and keeps the phone in a box called `client`.
+
+### `hello_ai.py`: ask one question
+
+```python
+response = client.chat.completions.create(
+    model=os.getenv("MODEL"),
+    messages=[{"role": "user", "content": "explain python to 12 year old"}]
+)
+print(response.choices[0].message.content)
+```
+
+- `create(...)` sends a message to the AI and waits for the reply.
+- `messages=[ ... ]` is a list of everything said so far. Here it holds one message: `role` is **who** spoke (`user` = you) and `content` is **what** was said.
+- The reply comes back in a package. `response.choices[0].message.content` opens the package: take the first choice (`[0]`, computers count from zero), then its message, then its text.
+- `print` shows the text on screen. The AI is asked once and forgets everything afterwards.
+
+### `assistant.py`: a chat that remembers
+
+```python
+messages = []
+while True:
+    user_input = input("\nYou: ")
+    if user_input.lower() in ["exit", "quit"]:
+        print("Exiting the AI Assistant. Goodbye!")
+        break
+    messages.append({"role": "user", "content": user_input})
+    response = client.chat.completions.create(model=os.getenv("MODEL"), messages=messages)
+    ai_response = response.choices[0].message.content
+    messages.append({"role": "assistant", "content": ai_response})
+    print("\nAI: " + ai_response)
+```
+
+- `messages = []` starts with an **empty notebook** of the conversation.
+- `while True:` means "repeat the indented steps forever", until something says `break` (stop).
+- `input("You: ")` shows a prompt and waits for you to type; your words go in `user_input`.
+- `.lower()` turns your text into small letters, so `EXIT`, `Exit` and `exit` all work. `in ["exit", "quit"]` asks "is it one of these two words?". If yes, say goodbye and `break` out of the loop.
+- `messages.append(...)` writes your message at the end of the notebook. The **whole notebook** is sent to the AI every time. That is the only reason it remembers: the AI itself forgets everything between calls.
+- The AI's reply is written into the notebook too (with `role: assistant`), so the next turn can see it. Then it is printed.
+
 ## 4. Key concepts
 
 | Concept | Meaning |

@@ -147,6 +147,109 @@ prompt = f"Answer using only this content: {documents[best]}\nQuestion: {questio
 | `create_embedding(content)` | Calls `client.embeddings.create(model="nomic-embed-text")` on a local Ollama and returns one vector |
 | `cosine_similarity(v1, v2)` | The similarity score |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `for x in items:` repeats steps for each item, `{ }` with labels is like a menu board (label: value).
+
+**Big idea:** the AI cannot read all your documents every time. So we turn each document into a **list of numbers that captures its meaning** (an *embedding*). A question gets numbers too, and the document whose numbers are **closest** is the one handed to the AI.
+
+### `similarity.py`: how close are two lists of numbers?
+
+```python
+def cosine_similarity(vec1, vec2):
+    v1 = np.array(vec1)
+    v2 = np.array(vec2)
+    dot_product = np.dot(v1, v2)
+    norm_vec1 = np.linalg.norm(v1)
+    norm_vec2 = np.linalg.norm(v2)
+    if norm_vec1 == 0 or norm_vec2 == 0:
+        return 0.0
+    return dot_product / (norm_vec1 * norm_vec2)
+```
+
+- `numpy` (`np`) is a tool box for maths on long lists of numbers.
+- Think of each list of numbers as an **arrow**. Two arrows that point the same way mean "same meaning". The job gives a score: **1 = same direction, 0 = unrelated**.
+- `dot_product` multiplies the two lists position by position and adds it up. `norm` is each arrow's length. Dividing the first by the two lengths gives the score.
+- The `if` guards against dividing by zero (an arrow of length 0), which would crash.
+
+### `retriever.py`: loading the documents (and a simple search)
+
+```python
+def load_document(file_path):
+    documents = {}
+    folder = Path("knowledge")
+    for file in folder.glob("*.txt"):
+        documents[file.name] = file.read_text(encoding='utf-8')
+    return documents
+```
+
+- `documents = {}` starts an empty menu board. `glob("*.txt")` finds every file in the `knowledge` folder ending in `.txt`. For each one, the file name becomes the label and its text becomes the value. (The `file_path` input is ignored; the folder is fixed.)
+
+```python
+def retrieve(question):
+    documents = load_document("knowledge")
+    question = question.lower()
+    for filename, content in documents.items():
+        if question in content.lower():
+            return filename, content
+    return None, None
+```
+
+- The **first, simple search**: return the first document that contains your **exact words**. Search for "weather" and it only finds documents that contain that very word, with no understanding of meaning. `None` means "nothing found". Embeddings replace this in `rag.py`.
+
+### `test_retriever.py`
+
+Searches for the word "weather" and prints which file matched.
+
+### `test_embedding.py`: turning text into numbers
+
+```python
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+def create_embedding(content):
+    embedding1 = client.embeddings.create(model="nomic-embed-text", input=[content]).data[0].embedding
+    return embedding1
+```
+
+- This `client` calls **Ollama on your own computer** (address `localhost:11434`; the key is a dummy word). `nomic-embed-text` is a small AI whose only job is to turn text into numbers.
+- `create_embedding` is a job others borrow: text in, list of numbers out.
+- The rest of the file is a **demo**: it embeds two similar sentences and prints their score, the type of the result and its length. It runs whenever the file is imported, a small side effect.
+- `sorted(..., key=lambda item: item.index)` puts the answers back in the order the sentences were sent. `lambda` is a tiny one-line job.
+
+### `rag.py`: the chat that looks things up
+
+```python
+documents = load_document("knowledge")
+document_embeddings = {}
+for filename, content in documents.items():
+    document_embeddings[filename] = create_embedding(content)
+```
+
+**Once at start-up:** read all documents and compute the numbers for each one, stored under the file's name. Doing it once saves time.
+
+```python
+question_embedding = create_embedding(user_input)
+best_score = -1
+best_document = None
+for filename, embedding in document_embeddings.items():
+    score = cosine_similarity(question_embedding, embedding)
+    if score > best_score:
+        best_score = score
+        best_document = filename
+content = documents[best_document]
+```
+
+**For every question:** turn the question into numbers, then go through every document keeping a "best so far" record. Each time a document scores higher than the record, it becomes the new best. At the end `content` is the full text of the closest document.
+
+```python
+prompt = f"""Answer the question using only the following information.
+content: {content}
+Question: {user_input}"""
+messages.append({"role": "user", "content": prompt})
+```
+
+The **augmented** prompt: the found document plus your question, with the rule "use only this information". It goes to the AI as usual, and the reply is printed and remembered. The loop, exit words and `client` are the same as Day 1.
+
 ## 6. Run it
 
 ```bash

@@ -95,6 +95,64 @@ messages = [{"role": "system", "content": roles.get(choice, "You are a helpful a
         ^ always first, shapes every answer
 ```
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `import` brings in a tool box, `name = value` fills a labelled box, `name(...)` does a job.
+
+The first part of `assistant.py` is the same as Day 1: read the private `.env` settings (`API_KEY`, `BASE_URL`, `MODEL`) and create `client`, the phone that calls the AI.
+
+### The role menu
+
+```python
+roles = {
+    "1": "you are a friendly school teacher, explain ... like to a 12 year old.",
+    "2": "you are a python expert, ...",
+    "3": "you are an experienced travel guide, ..."
+}
+```
+
+`{ ... }` is a **labelled set**, like a menu board: a label on the left (`"1"`) and a value on the right (the instructions). `roles["2"]` would give the Python expert text. Each text tells the AI **who to be** and **how to answer**.
+
+```python
+print("1. Friendly School Teacher")
+user_role = input("\nEnter the number corresponding to your desired role: ")
+```
+
+Show the menu, then wait for you to type a number into `user_role`.
+
+### The secret first message
+
+```python
+messages = [
+    {"role": "system",
+     "content": roles.get(user_role, "You are a helpful assistant that ...")}
+]
+```
+
+- A **system** message is a private instruction, like a director whispering to an actor before the play. The user never sees it, but the AI follows it in every answer.
+- `roles.get(user_role, "...")` means "look up your choice on the menu; if it is not there (you typed 9), use this default text instead".
+
+### The chat loop
+
+```python
+while True:
+    user_input = input("\nYou: ")
+    if user_input.lower() in ["exit", "quit"]: ... break
+    messages.append({"role": "user", "content": user_input})
+    response = client.chat.completions.create(model=os.getenv("MODEL"), messages=messages)
+    ai_response = response.choices[0].message.content
+    print("\nAI: " + ai_response)
+    messages.append({"role": "assistant", "content": ai_response})
+    for msg in messages:
+        print(f"{msg['role'].capitalize()}: {msg['content']}")
+```
+
+- Same loop as Day 1: ask, remember, send the whole notebook, print, remember the reply.
+- The last three lines are a **show-and-tell**: `for msg in messages:` does the step once for every message in the notebook, and prints `Role: text`. You can see exactly what the AI receives, including the hidden system message at the top.
+- `f"..."` is text with holes `{ }` that are filled in with values.
+
+**What changed from Day 1:** only the secret first message. The same AI becomes a teacher, an expert or a guide.
+
 ## 4. Key concepts
 
 | Concept | Meaning |

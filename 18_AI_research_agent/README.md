@@ -168,6 +168,86 @@ for call in response.message.tool_calls or []:
 | `test_agent.py` | Main script: runs the agent, then prints the final report |
 | `test_tools.py` | Quick manual test of `search_web` and `read_webpage` (no LLM) |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `{ }` with labels is a form, `[ ]` is a list, `try / except` means "try this; if it fails, do that instead of crashing", `for x in items:` repeats for each item.
+
+**Big idea:** a student writing a report who must **prove every fact**. The student makes a to-do list, searches the web, reads pages, writes each fact on a **note card with its proof**, and a **teacher** (a second AI call) ticks each card only if the proof really supports the fact. The final report may use **ticked cards only**. This day talks to the AI through the `ollama` library directly, which can hand the AI a list of jobs (tools) to call.
+
+### `tools.py`: the student's toolbox
+
+**The note-card box:** `research_notes = []` is an empty list kept in the computer's memory. It is lost when the program ends.
+
+**`search_web(query, max_results=5)`**: find pages on the internet.
+- `int(max_results)`: AIs sometimes send the number `3` as the text `"3"`, so it is converted.
+- `requests.get(...)` visits DuckDuckGo's plain search page with your words (`params={"q": query}`), pretending to be a browser (`User-Agent`), giving up after 20 seconds. `raise_for_status()` turns a failed visit (error pages) into an error.
+- `BeautifulSoup(...)` is a tool that reads a web page's code and lets you pick out pieces. `soup.select(".result")[:max_results]` takes the first few **result blocks**.
+- For each block it picks the title, the link and the snippet (`select_one`). **If there is no link, `continue`** skips it (probably an advert). Missing pieces become empty text `""` using `x if something else ""`.
+- It returns a list of small forms `{"title", "url", "snippet"}`.
+- Note: DuckDuckGo often answers scripts with a "are you a robot?" page that has no results; then the list is empty.
+
+**`read_webpage(url)`**: read one page.
+- Fix the address: one starting with `//` gets `https:` added. DuckDuckGo wraps real links in a redirect, so the real address is dug out of the `uddg` part of the link (`urlparse`, `parse_qs`).
+- `try: ... except requests.exceptions.RequestException as e:` visits the page; if that fails, it **returns the error as a normal result** `{"status": "error", ...}` instead of crashing, so the agent can see it and try another source.
+- `soup(["script", "style", "noscript"])` finds the parts that are code or decoration, and `element.decompose()` deletes them. `get_text("\n", strip=True)` keeps the readable words only.
+- `text[:12000]` keeps only the **first 12,000 characters** so one page cannot overflow the AI's reading limit.
+
+**`add_research_note(source, finding, evidence)`**: write a note card with three fields: where it came from, the fact, and the proof. It always starts with `"verified": False`. The long docstring says "accepts exactly three arguments... Do not use title or summary" because **the AI reads that label**, and without it small models invent argument names. It returns `{"status": "stored"}`.
+
+**`get_research_notes()`**: returns **copies** of all cards (`note.copy()`), so nobody changes the originals by accident.
+
+**`mark_note_verified(source, finding)`**: finds the card with the same source **and** the same finding text and sets `verified` to `True`. If the AI reworded the finding, no card matches and it returns `not_found`.
+
+**`verify_finding(source, finding, evidence)`**: the **teacher**.
+```python
+response = chat(model=MODEL, messages=[system: "Determine whether the supplied evidence supports the supplied finding. Return JSON with exactly two fields: supported and explanation.", user: source, finding, evidence], format="json")
+result = json.loads(response.message.content)
+if result["supported"]:
+    mark_note_verified(source, finding)
+return result
+```
+A separate AI call sees **only the claim and its proof** and answers in JSON (a labelled form written as text; `format="json"` forces valid JSON). `json.loads` turns it into a form the program can read. If `supported` is true, the card gets its green tick.
+
+**`get_verified_research_notes()`**: returns copies of only the ticked cards (`if note.get("verified", False)`). The program uses this; the AI is not given it.
+
+### `agent.py`: the student's brain and the report writer
+
+**Two lists of tools:**
+```python
+AVAILABLE_TOOLS = {"search_web": search_web, ...}   # name -> the real job
+TOOLS = [search_web, read_webpage, add_research_note, get_research_notes, verify_finding]
+```
+`TOOLS` is shown to the AI as "jobs you may ask for" (Ollama builds each job's order form from its name, inputs and docstring). `AVAILABLE_TOOLS` is the program's lookup table that turns the name the AI writes into the real job.
+
+**`create_research_plan(user_request)`**: one plain AI call, "return only the numbered research steps". This is the to-do list.
+
+**`research_agent(user_request, max_steps=100)`**: the loop.
+1. Make the plan and print it.
+2. Start the conversation list `messages` with the instructions ("search, read, extract findings, call `add_research_note`, then `verify_finding`; do not finish with zero verified findings; do not invent sources") and the request plus plan. This list **grows every round** and is the agent's memory within the run.
+3. `for step in range(max_steps):` repeat, at most 100 times:
+   - Ask the AI what to do next, offering the tools: `chat(model, messages, tools=TOOLS)`. Add its reply to `messages`.
+   - **If the AI asked for no tool** (it wants to finish): check `get_verified_research_notes()`. If there is at least one ticked card, research is complete and the loop returns. **If not, this is the guard rail:** print a warning, add a firm message ("You MUST perform another research action now... call a tool") and `continue` to the next round.
+   - **If the AI asked for tools:** for each request, read the tool's name and arguments (`tool_call.function.name`, `tool_call.function.arguments`), look the job up in `AVAILABLE_TOOLS`, and run it with `tool_function(**arguments)`. (`**arguments` means "unpack this labelled form as the job's inputs".)
+     - Unknown name → the result is the text `Unknown tool: ...`.
+     - The job crashes → `except Exception` makes the result an error form and prints it.
+     - Either way, the result is appended to `messages` with `"role": "tool"`, so the AI sees what happened and can adapt.
+4. If the loop ends without a clean finish, it returns the message "reached its maximum number of steps".
+
+**`generate_report(user_request, verified_notes)`**: first it flattens the ticked cards into plain text blocks (a one-line `for` inside `[ ... ]` builds one block per card, then `"\n\n".join(...)` glues them). The AI is then told: write a structured report **using only the supplied verified findings; do not invent facts or sources; say so if a section lacks material**, with seven sections (Executive Summary, Introduction, Key Findings, Analysis, Limitations, Conclusion, Sources) and **no URLs that were not provided**.
+
+### `test_agent.py`: where you start the whole thing
+
+1. `request = "Research the role of AI agents in software development..."` is the question.
+2. `research_agent(request, max_steps=100)` does the research (the cards are kept inside `tools.py`, so the returned text is not needed).
+3. `get_verified_research_notes()` collects the ticked cards. If there are none, print a message and `raise SystemExit` (stop; no report is written from nothing).
+4. Otherwise `generate_report(...)` writes the report and it is printed under **FINAL RESEARCH REPORT**.
+
+It can take a long time on a local model because there are many AI calls.
+
+### `test_tools.py`: check the web tools without the AI
+
+Searches for "AI agents software development" (3 results), prints each title, link and snippet, then, if anything was found, reads the first page and prints its first 2,000 characters (`text[:2000]`). If nothing is printed after "SEARCH RESULTS", the search was probably blocked.
+
 ## 3. Key concepts
 
 | Concept | Meaning |

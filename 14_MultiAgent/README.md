@@ -154,6 +154,107 @@ while True:
 | `parallel_demo.py` | Sequential versus parallel timing demo with `asyncio` (no LLM) |
 | `.env` | `BASE_URL`, `API_KEY`, `MODEL` |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `def` teaches a job, `{ }` with labels is a form, `[ ]` is a list, `while True:` repeats until a `break`.
+
+**Big idea:** instead of one AI doing everything, there is a **small company**. The **Researcher**, the **Coder** and the **Reviewer** each do one job. A **Manager** (also an AI) looks at the shared whiteboard and says who should work next. Each worker is simply **one AI call with a job description** ("You are a Research Agent...").
+
+### `state.py`: the shared whiteboard
+
+```python
+def create_state(task):
+    return {
+        "task": task,
+        "research": "",
+        "code": "",
+        "review": "",
+        "history": [],
+        "revision_count": 0
+    }
+```
+
+A form with six boxes, empty at the start: the `task` you asked for, the `research` notes, the `code`, the `review` verdict, the `history` (the order in which workers have acted) and `revision_count` (how many times the Coder has written code). The workers never speak to each other; they only read from and write to this board, passed along by the Manager.
+
+### `research_agent.py`: worker 1, the Researcher
+
+`research(task)` builds a message "You are a Research Agent... give important concepts, key facts and relevant examples; keep it concise and useful for another AI agent", sends it to the AI and returns the reply text. The notes are written **for the next AI**, not for a human, so they are short.
+
+### `coding_agent.py`: worker 2, the Coder
+
+```python
+def write_code(task, research, feedback=""):
+    prompt = f"""You are a Coding Agent.
+    Task: {task}
+    Research: {research}
+    Previous Reviewer Feedback: {feedback}
+    If reviewer feedback is provided, correct the identified problems.
+    Return: 1. Short explanation 2. Complete Python code"""
+```
+
+It receives the task and the research notes. `feedback=""` means "if no feedback is given, use an empty text". On the first attempt there is none; on later attempts the Reviewer's complaints are pasted in, and the AI is told to **fix those problems**. That is how the code improves.
+
+### `reviewer_agent.py`: worker 3, the Reviewer
+
+`review(task, code)` asks the AI to check correctness, syntax, logic, missing issues and improvements, and to answer in **exactly this shape** (JSON, a labelled form written as text):
+
+```
+{"status": "approved", "feedback": "The solution is correct."}
+or
+{"status": "needs_revision", "feedback": "Explain what needs to be changed."}
+```
+
+`json.loads(result)` turns that text into a form the program can read. Using a fixed shape instead of free writing lets the code branch on `status` reliably. If the AI adds extra words, this step fails, so the prompt insists on "ONLY valid JSON".
+
+### `manager.py`: the boss
+
+**`choose_worker(state)`**: shows the AI the whole whiteboard (task, research, code, review, history, revision count, the maximum) and a list of **decision rules**:
+- no research yet → `research`;
+- research but no code → `coding`;
+- code but no review → `review`;
+- review says `needs_revision` and revisions remain → `coding` again, then `review` again;
+- review says `approved`, or the revision limit is reached → `finish`.
+
+It must answer with **one word**. `.strip().lower()` tidies the reply (` Coding\n` → `coding`).
+
+**`run_manager(task)`**: the loop.
+
+```python
+state = create_state(task)
+while True:
+    worker = choose_worker(state)
+    if worker == "research":
+        state["research"] = research(state["task"])
+    elif worker == "coding":
+        ... write code, add feedback if a review exists ...
+    elif worker == "review":
+        state["review"] = review(state["task"], state["code"])
+    elif worker == "finish":
+        break
+    else:
+        raise ValueError(f"Unknown worker: {worker}")
+return state
+```
+
+- Each round: ask who is next, run that worker, store the result on the whiteboard, and note it in `history` (`append`).
+- **Coding step details:** if a review exists and the revision count has reached `MAX_REVISIONS` (3), stop (`break`). Otherwise take the earlier `feedback` (`state["review"].get("feedback", "")`), add 1 to `revision_count`, write the code, then **clear the old review** (`state["review"] = ""`). The empty review tells the Manager the new code has not been checked yet, so `review` comes next.
+- The limit is enforced **in code** as well as in the prompt, so a picky Reviewer cannot cause an endless loop.
+- If the AI returns anything else, the program stops with an error rather than guessing.
+
+### `main.py`: where you start it
+
+Prints a title, asks "Enter your task:", calls `run_manager(task)` and prints the three results from the whiteboard: `RESEARCH`, `CODE` and `REVIEW`.
+
+### `parallel_demo.py`: why run agents at the same time? (no AI used)
+
+Three pretend agents just wait (`asyncio.sleep`) for 3, 2 and 4 seconds.
+
+- **One after another** (`run_sequential`): each `await` finishes before the next line starts, so the times add up: about **9 seconds**.
+- **Together** (`run_parallel`): `asyncio.gather(...)` starts all three at once and waits for the slowest, about **4 seconds**. The results come back in the order they were listed.
+- `time.perf_counter()` is a stopwatch; `f"{elapsed:.2f}"` shows the time with two decimals.
+
+The real Manager is still one-at-a-time because each of its steps needs the result of the one before. Parallel running only helps when jobs are **independent**.
+
 ## 3. Key concepts
 
 | Concept | Meaning |

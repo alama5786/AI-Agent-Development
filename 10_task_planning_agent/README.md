@@ -114,6 +114,127 @@ flowchart TD
 | `mcp_client.py`, `server.py` | MCP plumbing and tools (same as day 8) |
 | `test_state.py`, `test_task_planner.py` | Manual tests |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Files `server.py`, `mcp_client.py`, `executor.py` and `test_state.py` are the same as on Days 8-9 (the shop of helpers, the shopping assistant, the "hands" that buy an item, and a hand-test of the notebook). Everything is inside the `agent/` folder.
+
+**Big idea:** Day 9 chose the next *helper*. Day 10 first writes a **to-do list** (what must be done), then picks **one task and the helper for it**, ticks it off, and repeats. Planning happens at two levels: **what** to do, then **how**.
+
+### `task_planner.py`: write the to-do list
+
+```python
+def decompose_task(user_request):
+    prompt = f"""You are an AI task planner
+    Break user request into smaller tasks
+    Rules: only necessary tasks, in execution order, short actions, one per line, no numbers, no explanations
+    User Request: {user_request}"""
+    ...
+    result = response.choices[0].message.content.strip()
+    tasks = []
+    for task in result.splitlines():
+        line = task.strip()
+        if line:
+            tasks.append(line)
+    return tasks
+```
+
+- The AI is asked for **one task per line**. `splitlines()` cuts the reply into its lines, `strip()` removes stray spaces, `if line:` skips empty lines, and `tasks.append(line)` puts each real one in a list. The result is a list of short sentences such as "generate a password" and "get the current time".
+- `test_task_planner.py` tries it on "generate password and tell me the current time" and prints the two tasks.
+
+### `state.py`: the notebook, now with a to-do list
+
+It has the same boxes as Day 9 plus three new ones:
+
+| New box | Plain meaning |
+|---|---|
+| `tasks` | The to-do list. Each entry is `{"task": "...", "status": "pending"}` |
+| `current_task` | The task being worked on right now |
+| `results` | Plain notes and tool outputs the planner can read |
+
+New jobs:
+- `add_task` adds an entry with status `pending`.
+- `complete_task` finds the entry with the same text and changes its status to `completed`.
+- `add_result` stores a note in `results`.
+- `get_pending_tasks` returns the tasks still pending. The strange-looking `[... for item in ... if ...]` is a **one-line filter**: "give me the task text of every item whose status is pending".
+- `all_tasks_completed` answers True only if **every** task is completed (`all(...)`).
+
+The earlier jobs (`add_action`, `record_observation`, `next_step`, `can_continue`, `finish`) work exactly as on Day 9.
+
+### `planner.py`: choose the task *and* the helper
+
+Like Day 9's planner, but the prompt now also shows the **task list** and **intermediate results**, and demands a strict two-line answer:
+
+```
+TASK: <task>
+TOOL: <tool>
+```
+
+or the single word `FINISH`. Its rules: select **one pending** task, pick the best helper for it, do not pick completed tasks, use the results, **reconsider the plan if an action failed**, and do not explain. A strict format lets the code read the answer reliably.
+
+### `loop.py`: the loop with a to-do list
+
+```python
+def parse_decision(decision):
+    task = None
+    tool = None
+    for line in decision.splitlines():
+        line = line.strip()
+        if line.startswith("TASK:"):
+            task = line[5:].strip()
+        elif line.startswith("TOOL:"):
+            tool = line[5:].strip()
+    return task, tool
+```
+
+Reads the planner's two lines. `line[5:]` cuts off the first five letters (`TASK:`) and keeps the rest. If a line is missing, that value stays `None` ("nothing").
+
+```python
+state = create_state(user_request)
+for task in decompose_task(user_request):
+    add_task(state, task)
+
+while can_continue(state):
+    decision = planner(state, tools)
+    if decision.strip() == "FINISH":
+        finish(state, format_answer(state))
+        break
+
+    task, tool = parse_decision(decision)
+    if not task or not tool:
+        add_result(state, "Invalid Planner decision")
+        next_step(state)
+        continue
+
+    state["current_task"] = task
+    observation = await execute_action(tool, state, client)
+    add_action(state, tool)
+    record_observation(state, tool, observation)
+    add_result(state, observation)
+
+    if not str(observation).lower().startswith("error"):
+        complete_task(state, task)
+    else:
+        add_result(state, "The previous action failed. The planner must reconsider")
+    next_step(state)
+
+if not state["finished"]:
+    finish(state, format_answer(state))
+return state
+```
+
+In order:
+1. Make the notebook, write the to-do list into it and print it.
+2. Each round: ask the planner. If it says `FINISH`, write the answer and stop.
+3. If the planner's reply is **not in the TASK/TOOL format**, note it, **use up a step** and try again (`continue`).
+4. Otherwise run the helper, then write down the action, the observation and the result.
+5. **Tick the task** only if the result does not start with "error". If it failed, leave it unticked and add a note telling the planner to think again.
+6. If the step limit is reached without `FINISH`, still write an answer from what was gathered.
+
+### `answer.py` and `runner.py`
+
+- `answer.py` holds `format_answer(state)`: gives the AI the request, tasks, actions, observations and results, and asks for a **short natural answer without mentioning the planner, tools or internal state**. On Day 9 this job lived in `runner.py`.
+- `runner.py` is the starter: connect, list helpers, read your request, run the loop, print `final_answer`, disconnect. Start it from inside the `agent/` folder.
+
 ## 3. Key concepts
 
 | Concept | Meaning |

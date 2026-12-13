@@ -163,6 +163,117 @@ result = crew.kickoff()
 | `mcp_client.py` | MCP connection helpers (`Client("server.py")` over stdio) |
 | `server.py` | MCP server: `current_time`, `roll_dice`, `generate_password` |
 
+## Code explained in plain words (no Python knowledge needed)
+
+> New to code? See "Reading the code with no Python knowledge" in the main `README.md`. Short version: `Name(...)` with labelled values inside (`role="..."`, `goal="..."`) fills in a **form** describing a thing; `def` teaches a job; `@something` is a sticker that changes how the job below is treated.
+
+**Big idea:** on Day 14 we built a team by hand. **CrewAI** is a **kit** that has ready-made parts: an **Agent** (a team member with a job title, a goal and a backstory), a **Task** (a job to do), a **Crew** (the team plus its jobs) and a **manager** who hands the jobs out. You describe the people and the jobs; the kit does the organising.
+
+### `llm.py`: which AI the team uses
+
+```python
+llm = LLM(model="ollama/qqwen3:4b")
+manager_llm = LLM(model="ollama/qwen3:4b")
+```
+
+Two AI connections to models run by Ollama on your own computer: `llm` for the workers and `manager_llm` for the boss. The word before the slash (`ollama/`) says which program serves the model.
+
+> Known bug: the workers' model is spelled `qqwen3:4b` (double "q"). No model has that name, so worker calls fail until it is corrected to `qwen3:4b`.
+
+### `server.py` and `mcp_client.py`: the shop and its assistant
+
+Same as earlier days. `server.py` is an MCP shop with three items (`current_time`, `roll_dice`, `generate_password`); only `current_time` is used here. `mcp_client.py` has `connect`, `disconnect`, `discover_tools` and `execute_tool` to visit it. Run the program from inside `17_CrewAI` because the shop is found by its relative file name.
+
+### `mcp_tools.py`: a bridge so CrewAI can use the shop
+
+CrewAI agents can only use tools written the CrewAI way, so this file **wraps** a shop visit in one:
+
+```python
+async def call_mcp_current_time():
+    client = await connect()
+    try:
+        result = await execute_tool(client, "current_time")
+        return result.content[0].text
+    finally:
+        await disconnect(client)
+
+@tool("MCP Current Time")
+def mcp_current_time() -> str:
+    """Get the current date and time from MCP."""
+    return asyncio.run(call_mcp_current_time())
+```
+
+- The first job walks into the shop, buys `current_time`, opens the package (`result.content[0].text`), and **always** leaves (`finally`), even if something fails.
+- `@tool("MCP Current Time")` is the sticker that makes the second job a CrewAI tool. Its **name and its one-line description** are what the AI reads to decide when to use it.
+- CrewAI calls tools as ordinary jobs, but the shop visit has to *wait* (`async`). `asyncio.run(...)` runs the waiting job to the end and hands back the answer. Each call opens and closes its own connection.
+
+### `agents.py`: the three team members
+
+```python
+researcher = Agent(
+    role="AI Researcher",
+    goal="Research AI agent concepts and provide accurate information.",
+    backstory="You are an AI researcher specialized in AI agents.",
+    llm=llm,
+    tools=[mcp_current_time],
+    verbose=True
+)
+```
+
+| Part | Plain meaning |
+|---|---|
+| `role` | Job title |
+| `goal` | What this person is trying to achieve |
+| `backstory` | Their personality and experience (CrewAI turns these three into the AI's hidden instructions) |
+| `llm` | Which AI brain they use |
+| `tools` | Helpers they are allowed to use. **Only the researcher gets one** (the clock). |
+| `verbose=True` | Print their thinking and actions on screen |
+
+The other two are the **Python Developer** (`coder`: writes clear, correct code from the research) and the **Code Reviewer** (`reviewer`: checks the code for problems). Neither has tools.
+
+### `tasks.py`: the jobs
+
+Each `Task` has a `description` (what to do), an `expected_output` (what a good result looks like) and an `agent` (who does it).
+
+| Task | Who | What |
+|---|---|---|
+| `research_task` | researcher | Introduces "Aziz Alam" and asks the crew to remember the name, then research autonomous agents (loop, tools, state, observations) and **use the MCP Current Time tool and include the time** |
+| `coding_task` | coder | Write a simple agent-loop Python example from the research |
+| `review_task` | reviewer | Review that code: find errors and suggest improvements |
+| `memory_task` | researcher | "What is the name of the person who introduced himself in our previous task?" |
+
+`context=[research_task]` on the coding task means "**give this person the output of that earlier task as extra input**". That is how the research flows to the coder and the code flows to the reviewer. The first sentence of the research task is a deliberate trick: it plants the name in CrewAI's memory so the last task can recall it.
+
+### `crew.py`: the team
+
+```python
+crew = Crew(
+    agents=[researcher, coder, reviewer],
+    tasks=[research_task, coding_task, review_task],
+    process=Process.hierarchical,
+    manager_llm=manager_llm,
+    memory=True,
+    embedder={"provider": "ollama", "config": {"model_name": "nomic-embed-text", "url": "http://localhost:11434/api/embeddings"}},
+    verbose=True
+)
+```
+
+- `agents` and `tasks` are the people and the jobs.
+- `Process.hierarchical` means **a manager AI** (using `manager_llm`) decides who does each job and checks the result. The alternative `Process.sequential` would simply run the jobs in list order.
+- `memory=True` switches on memory, and `embedder` tells CrewAI to turn memories into meaning-numbers using the local `nomic-embed-text` model (the same idea as Days 6 and 11), instead of using a paid online service.
+
+`memory_crew` is a **tiny second team**: only the researcher and only `memory_task`, with the same embedder. It exists to prove that memory works **across crews**.
+
+### `main.py`: where you start it
+
+```python
+result = crew.kickoff()
+...
+memory_result = memory_crew.kickoff()
+```
+
+`kickoff()` means "start the team". Demo 1 runs the main crew (manager hands out research → coding → review) and prints the review. Demo 2 runs the memory crew, which can only answer "what is the name?" from what Demo 1 stored. Start it with `python3 main.py` from inside `17_CrewAI`.
+
 ## 3. Key concepts
 
 | Concept | Meaning |
