@@ -23,6 +23,7 @@ Think of building a **smart helper robot**, one skill at a time:
 | Day 17 | To use a ready-made team kit | A company with a boss, built from a kit |
 | Day 18 | To prove every fact in a report | A student with note cards ticked by a teacher |
 | Day 19 | To build from ready-made parts | A box of Lego parts snapped together |
+| Day 20 | To open for customers, safely | A shop with a front counter, a doorman, a timer and a shipping container |
 
 ```mermaid
 flowchart LR
@@ -31,6 +32,7 @@ flowchart LR
     G --> H["📝 To-do list"] --> I["📖 Remembers you"] --> J["🔍 Searches big books"]
     J --> K["👥 Team of agents"] --> L["🏢 Production-ready"] --> M["🗺️ Graph and approval"]
     M --> N["🧰 Crew kit"] --> O["🔬 Research agent"] --> P["🧱 LangChain parts"]
+    P --> Q["🚢 Deployed API"]
 ```
 
 ## How the days build on each other
@@ -71,6 +73,8 @@ flowchart LR
  Day 18  + research agent                   plan, search, read, note, verify, report
    │
  Day 19  + LangChain                        model, prompt, tools, FAISS retriever, MCP adapters, create_agent
+   │
+ Day 20  + deployment                       FastAPI, health checks, rate limit, timeout, Docker, evaluation
 ```
 
 ## Final architecture (day 11)
@@ -133,6 +137,7 @@ Every folder's README has a section that explains each of its code files in plai
 | 17 | `17_CrewAI` | Crew of agents, hierarchical manager, MCP tool, memory |
 | 18 | `18_AI_research_agent` | Plan, search, verify and report with evidence |
 | 19 | `19_LangChain` | LangChain components, FAISS RAG, MCP adapters, `create_agent` |
+| 20 | `20_AI_Agent_Deployment` | FastAPI service, health and readiness, rate limiting, Docker, tool-selection evaluation |
 
 ## Setup
 
@@ -142,5 +147,12 @@ pip install openai python-dotenv numpy fastmcp
 # days 14-19 also use: ollama, langgraph, crewai, langchain, langchain-ollama,
 #   langchain-community, langchain-mcp-adapters, faiss-cpu (see each folder's README)
 # each folder needs a .env with BASE_URL, API_KEY, MODEL
-# days 6, 11, 17 and 19 also need:  ollama pull nomic-embed-text
+# days 6, 11, 17, 19 and 20 also need:  ollama pull nomic-embed-text
+```
+
+Day 20 also needs `fastapi[standard]`, `tenacity` and `httpx`. Run it with `fastapi dev main.py --port 8001` from `20_AI_Agent_Deployment`, or build the container from the repo root (the `Dockerfile` and `docker-compose.yml` live there):
+
+```bash
+docker build -t ai-agent-api .
+docker run -p 8001:8001 -e OLLAMA_BASE_URL=http://host.docker.internal:11434 ai-agent-api
 ```
