@@ -254,7 +254,7 @@ The **augmented** prompt: the found document plus your question, with the rule "
 
 ```bash
 ollama pull nomic-embed-text       # one time
-cd 6_rag_embeddings                           # code reads the "knowledge" folder relative to cwd
+cd 06_rag_embeddings                           # code reads the "knowledge" folder relative to cwd
 python3 test_embedding.py          # sanity check: similarity of two sentences
 python3 test_retriever.py          # naive baseline
 python3 rag.py                     # full RAG chat (try: "What is MySQL?")

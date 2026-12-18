@@ -184,7 +184,7 @@ while True:
 ## 5. Run it
 
 ```bash
-cd 1_first_llm_chat
+cd 01_first_llm_chat
 python3 hello_ai.py
 python3 assistant.py        # type "exit" or "quit" to stop
 ```

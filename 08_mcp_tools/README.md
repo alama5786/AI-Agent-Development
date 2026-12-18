@@ -233,7 +233,7 @@ if __name__ == "__main__":
 ## 7. Run it
 
 ```bash
-cd 8_mcp_tools                   # Client("server.py") is a relative path, so run from here
+cd 08_mcp_tools                   # Client("server.py") is a relative path, so run from here
 python3 test_client.py     # no LLM needed: lists tools and calls current_time
 python3 agent.py           # try: "roll a dice" or "what is the time?"
 ```

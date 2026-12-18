@@ -123,14 +123,14 @@ Every folder's README has a section that explains each of its code files in plai
 
 | Day | Folder | Concept |
 |---|---|---|
-| 1 | `1_first_llm_chat` | LLM API call, conversation history |
-| 2 | `2_role_based_assistant` | System prompts |
-| 4 | `4_tool_basics` | Tools and a keyword router |
-| 5 | `5_file_summarizer_qa` | Documents in prompts, grounded Q&A |
-| 6 | `6_rag_embeddings` | Embeddings, cosine similarity, RAG |
-| 7 | `7_llm_tool_planner` | LLM-driven tool selection |
-| 8 | `8_mcp_tools` | Model Context Protocol |
-| 9 | `9_agent_loop_state` | Agent loop and state |
+| 1 | `01_first_llm_chat` | LLM API call, conversation history |
+| 2 | `02_role_based_assistant` | System prompts |
+| 4 | `04_tool_basics` | Tools and a keyword router |
+| 5 | `05_file_summarizer_qa` | Documents in prompts, grounded Q&A |
+| 6 | `06_rag_embeddings` | Embeddings, cosine similarity, RAG |
+| 7 | `07_llm_tool_planner` | LLM-driven tool selection |
+| 8 | `08_mcp_tools` | Model Context Protocol |
+| 9 | `09_agent_loop_state` | Agent loop and state |
 | 10 | `10_task_planning_agent` | Task decomposition |
 | 11 | `11_Memory` | Long-term semantic memory |
 | 12 | `12_Advanced_RAG` | Chunking, ChromaDB, hybrid search, reranking |

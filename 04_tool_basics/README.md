@@ -202,7 +202,7 @@ Two tiny scripts you run by hand. They call the helpers directly and print what 
 ## 6. Run it
 
 ```bash
-cd 4_tool_basics
+cd 04_tool_basics
 python3 test_tool.py
 python3 test_tool_manager.py
 python3 assistant.py

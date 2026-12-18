@@ -165,7 +165,7 @@ while True:
 ## 5. Run it
 
 ```bash
-cd 2_role_based_assistant
+cd 02_role_based_assistant
 python3 assistant.py     # choose 1, 2 or 3, then chat; "exit" to quit
 ```
 

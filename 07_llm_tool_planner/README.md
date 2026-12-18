@@ -191,7 +191,7 @@ print("\nAI: " + response.choices[0].message.content.strip())
 ## 5. Run it
 
 ```bash
-cd 7_llm_tool_planner
+cd 07_llm_tool_planner
 python3 test_planner.py     # prints the chosen tool for 3 requests
 python3 assistant.py        # try: "roll a dice", "what time is it", "make me a password"
 ```

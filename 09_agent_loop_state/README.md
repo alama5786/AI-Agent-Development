@@ -103,7 +103,7 @@ while can_continue(state):
 ## 2. Layout
 
 ```
-9_agent_loop_state/agent/
+09_agent_loop_state/agent/
 │   ├── runner.py          entry point
 │   ├── loop.py            run_agent_loop(): the heart
 │   ├── planner.py         planner(): decides next action or FINISH
@@ -282,7 +282,7 @@ Read it like a recipe:
 ## 7. Run it
 
 ```bash
-cd 9_agent_loop_state/agent
+cd 09_agent_loop_state/agent
 python3 test_state.py     # no LLM or server needed
 python3 runner.py         # try: "generate a password and tell me the current time"
 ```

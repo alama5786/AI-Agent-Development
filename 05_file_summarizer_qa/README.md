@@ -183,7 +183,7 @@ question = parts[2].strip()
 ## 6. Run it
 
 ```bash
-cd 5_file_summarizer_qa                      # run from here, because the code reads "data/<file>"
+cd 05_file_summarizer_qa                      # run from here, because the code reads "data/<file>"
 python3 test_tool_file.py
 python3 assistant.py
 #   summarize notes.txt
@@ -207,7 +207,7 @@ To separate the command and filename from the free-text question.
 ## 8. Known issues
 - Same unindented `break` bug as day 4's `assistant.py`: normal chat messages end the loop without reaching the LLM.
 - `ask file` with no question raises `IndexError`, because there is no validation of `parts`.
-- The file path is hard-coded relative to `data/`, so the script must be run from `5_file_summarizer_qa/`.
+- The file path is hard-coded relative to `data/`, so the script must be run from `05_file_summarizer_qa/`.
 - No path sanitising, so `summarize ../../secret.txt` could read outside `data/` (path traversal).
 - Whole files are sent every time, with no chunking.
 
