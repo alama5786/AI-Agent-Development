@@ -24,6 +24,7 @@ Think of building a **smart helper robot**, one skill at a time:
 | Day 18 | To prove every fact in a report | A student with note cards ticked by a teacher |
 | Day 19 | To build from ready-made parts | A box of Lego parts snapped together |
 | Day 20 | To open for customers, safely | A shop with a front counter, a doorman, a timer and a shipping container |
+| Day 21 | To work in front of the customer, with a window | A research office with a glass wall: you watch each step, then get the report |
 
 ```mermaid
 flowchart LR
@@ -33,6 +34,7 @@ flowchart LR
     J --> K["👥 Team of agents"] --> L["🏢 Production-ready"] --> M["🗺️ Graph and approval"]
     M --> N["🧰 Crew kit"] --> O["🔬 Research agent"] --> P["🧱 LangChain parts"]
     P --> Q["🚢 Deployed API"]
+    Q --> R["🖥️ Research web app"]
 ```
 
 ## How the days build on each other
@@ -75,6 +77,8 @@ flowchart LR
  Day 19  + LangChain                        model, prompt, tools, FAISS retriever, MCP adapters, create_agent
    │
  Day 20  + deployment                       FastAPI, health checks, rate limit, timeout, Docker, evaluation
+   │
+ Day 21  + research platform                web page, live progress (SSE), verified notes, Markdown report
 ```
 
 ## Final architecture (day 11)
@@ -138,6 +142,7 @@ Every folder's README has a section that explains each of its code files in plai
 | 18 | `18_AI_research_agent` | Plan, search, verify and report with evidence |
 | 19 | `19_LangChain` | LangChain components, FAISS RAG, MCP adapters, `create_agent` |
 | 20 | `20_AI_Agent_Deployment` | FastAPI service, health and readiness, rate limiting, Docker, tool-selection evaluation |
+| 21 | `21_AI_Research_Agent_Platform` | Web app: topic box, live progress stream, search, read, verify, Markdown report |
 
 ## Setup
 
@@ -149,6 +154,8 @@ pip install openai python-dotenv numpy fastmcp
 # each folder needs a .env with BASE_URL, API_KEY, MODEL
 # days 6, 11, 17, 19 and 20 also need:  ollama pull nomic-embed-text
 ```
+
+Day 21 needs `fastapi[standard]`, `ollama`, `requests` and `beautifulsoup4`. Run it from `21_AI_Research_Agent_Platform` with `uvicorn main:app --reload --port 8001` (port 8000 is often taken by the Day 13 server), then open `http://127.0.0.1:8001`.
 
 Day 20 also needs `fastapi[standard]`, `tenacity` and `httpx`. Run it with `fastapi dev main.py --port 8001` from `20_AI_Agent_Deployment`, or build the container from the repo root (the `Dockerfile` and `docker-compose.yml` live there):
 
