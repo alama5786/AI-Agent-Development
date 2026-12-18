@@ -188,7 +188,7 @@ In a config file or database, so they can be edited without code changes.
 - The persona is fixed at startup, so there is no switching mid-chat.
 - Printing the full history on every turn gets noisy.
 - No tools yet, so the model can only talk (day 4 adds tools).
-- Day 3 has no folder in this repo.
+- Day 3 (`03_Prompt_Engineering`) extends this idea to five personas with richer prompt wording.
 
 ## 8. Cheat sheet
 ```

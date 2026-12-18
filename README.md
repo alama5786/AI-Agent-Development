@@ -9,6 +9,7 @@ Think of building a **smart helper robot**, one skill at a time:
 | Step | What the robot learns | Everyday picture |
 |---|---|---|
 | Days 1-2 | To chat, and to play a character | Talking to a friend who can wear costumes |
+| Day 3 | To follow good instructions | Five staff members with five job descriptions: same building, different behaviour |
 | Days 4-5 | To use little helpers and read files | A receptionist who checks the clock and reads pages |
 | Day 6 | To find the right book in a library | A librarian who knows what every book is about |
 | Day 7 | To choose its own helper | A manager who hands out jobs |
@@ -28,7 +29,7 @@ Think of building a **smart helper robot**, one skill at a time:
 
 ```mermaid
 flowchart LR
-    A["💬 Chat"] --> B["🎭 Characters"] --> C["🛠️ Helpers"] --> D["📚 Find the right page"]
+    A["💬 Chat"] --> B["🎭 Characters"] --> B2["✍️ Good instructions"] --> C["🛠️ Helpers"] --> D["📚 Find the right page"]
     D --> E["🤖 Choose its own helper"] --> F["🔌 Shop of helpers"] --> G["🔁 Do steps until done"]
     G --> H["📝 To-do list"] --> I["📖 Remembers you"] --> J["🔍 Searches big books"]
     J --> K["👥 Team of agents"] --> L["🏢 Production-ready"] --> M["🗺️ Graph and approval"]
@@ -43,6 +44,8 @@ flowchart LR
  Day 1   LLM call + chat history            messages list = memory
    │
  Day 2   + system prompt (roles)            persona
+   │
+ Day 3   + prompt engineering               five role prompts with style and behaviour rules
    │
  Day 4   + tools (keyword router)           Python functions as "hands"
    │
@@ -125,6 +128,7 @@ Every folder's README has a section that explains each of its code files in plai
 |---|---|---|
 | 1 | `01_first_llm_chat` | LLM API call, conversation history |
 | 2 | `02_role_based_assistant` | System prompts |
+| 3 | `03_Prompt_Engineering` | Prompt engineering: five assistants (teacher, Python expert, travel guide, coach, interviewer) |
 | 4 | `04_tool_basics` | Tools and a keyword router |
 | 5 | `05_file_summarizer_qa` | Documents in prompts, grounded Q&A |
 | 6 | `06_rag_embeddings` | Embeddings, cosine similarity, RAG |
